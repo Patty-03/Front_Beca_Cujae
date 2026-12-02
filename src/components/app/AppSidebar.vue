@@ -16,6 +16,7 @@ import {
   BellIcon,
   FileTextIcon,
   CalendarIcon,
+  KeyRoundIcon,
 } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -135,6 +136,12 @@ const navigation: NavGroup[] = [
         roles: ['estudiante'],
       },
       {
+        label: 'Cambiar contraseña',
+        to: '/cambiar-contrasena',
+        icon: KeyRoundIcon,
+        exact: true,
+      },
+      {
         label: 'Solicitar medio',
         to: '/solicitar-medio',
         icon: PackageIcon,
@@ -183,7 +190,7 @@ const gruposVisibles = computed(() => {
       .map((group) => ({
         ...group,
             items: group.items.filter((item) =>
-              ['/estudiante', '/solicitar-medio', '/avisos', '/evaluaciones', '/documentos-estudiante', '/deberes-estudiante'].includes(item.to),
+              ['/estudiante', '/solicitar-medio', '/avisos', '/evaluaciones', '/documentos-estudiante', '/deberes-estudiante', '/cambiar-contrasena'].includes(item.to),
             ),
       }))
       .filter((group) => group.items.length > 0)

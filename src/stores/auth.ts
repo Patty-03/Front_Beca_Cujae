@@ -2,7 +2,7 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import type { Permission, Role, Session, SessionUser } from '@/types/auth'
 import { crearAuthGateway, modoDemo } from '@/services/auth'
-import { validarEmail, validarPassword, validarUsuario } from '@/lib/validation'
+import { validarCarnet, validarPassword, validarUsuario } from '@/lib/validation'
 
 const LEGACY_STORAGE_KEY = 'beca-cujae-user'
 
@@ -30,12 +30,14 @@ export const useAuthStore = defineStore('auth', () => {
   const sessionError = ref('')
   const isAuthenticated = computed(() => status.value === 'authenticated' && user.value !== null)
   const isDemo = modoDemo
+  const contrasenaVencida = ref<boolean>(false)
 
   let initializePromise: Promise<void> | null = null
 
   function aplicarSesion(nextSession: Session | null): void {
     session.value = nextSession
     user.value = nextSession?.user ?? null
+    contrasenaVencida.value = nextSession?.user?.contrasenaVencida ?? false
     status.value = nextSession ? 'authenticated' : 'anonymous'
   }
 
@@ -62,8 +64,9 @@ export const useAuthStore = defineStore('auth', () => {
     sessionError.value = ''
 
     try {
+      const esCarnet = /^\d{8,15}$/.test(usuario.trim())
       const credentials = {
-        email: modoDemo ? validarEmail(usuario) : validarUsuario(usuario),
+        email: modoDemo ? validarCarnet(usuario) : esCarnet ? validarCarnet(usuario) : validarUsuario(usuario),
         password: validarPassword(password),
         remember,
       }
@@ -104,6 +107,7 @@ export const useAuthStore = defineStore('auth', () => {
     sessionError,
     isAuthenticated,
     isDemo,
+    contrasenaVencida,
     initialize,
     login,
     logout,

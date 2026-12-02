@@ -35,6 +35,12 @@ async function handleSubmit() {
       description: 'Sesión iniciada correctamente.',
     })
 
+    // Si el usuario debe cambiar su contraseña (primer ingreso), redirigir al cambio obligatorio
+    if (auth.contrasenaVencida) {
+      await router.replace('/cambiar-contrasena')
+      return
+    }
+
     const redirect =
       typeof route.query.redirect === 'string' &&
       route.query.redirect.startsWith('/') &&
@@ -102,7 +108,7 @@ async function handleSubmit() {
             for="username"
             class="mb-1 block text-xs font-semibold tracking-wider text-slate-700 uppercase"
           >
-            Usuario
+            Usuario / Carnet
           </Label>
           <div class="relative">
             <div
@@ -114,7 +120,7 @@ async function handleSubmit() {
               id="username"
               v-model="usuario"
               type="text"
-              placeholder="Usuario"
+              placeholder="Carnet de identidad o correo"
               autocomplete="username"
               required
               class="focus-visible:border-brand-primary focus-visible:ring-brand-primary/20 h-12 rounded-xl border-slate-200 bg-slate-50 pr-3 pl-10 text-sm text-slate-900 transition-all placeholder:text-slate-500 focus:bg-white focus-visible:ring-2"
@@ -178,6 +184,15 @@ async function handleSubmit() {
           <span>{{ auth.isLoading ? 'INICIANDO…' : 'INICIAR SESIÓN' }}</span>
           <ArrowRightIcon v-if="!auth.isLoading" class="size-[18px]" />
         </Button>
+        <p class="mt-2 text-center text-xs">
+          <a
+            href="#"
+            class="text-brand-primary hover:text-brand-primary-hover hover:underline"
+            @click.prevent="router.push({ name: 'restablecer-contrasena' })"
+          >
+            ¿Olvidó su contraseña?
+          </a>
+        </p>
       </form>
     </main>
   </div>

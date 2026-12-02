@@ -2,10 +2,11 @@
 import type { Estudiante } from '@/types/estudiante'
 import type { Aviso } from '@/types/estudiante-view'
 import { computed, onMounted, ref } from 'vue'
-import { HomeIcon, UserIcon } from '@lucide/vue'
+import { HomeIcon, KeyRoundIcon, UserIcon, ArrowRightIcon } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { useRouter, RouterLink } from 'vue-router'
 import {
   CardContent,
   CardDescription,
@@ -22,6 +23,7 @@ import { useAuthStore } from '@/stores/auth'
 import AvisosHero from '@/components/estudiante-view/AvisosHero.vue'
 
 const auth = useAuthStore()
+const router = useRouter()
 const estudianteId = computed(() => auth.user?.estudianteId ?? null)
 
 const detalle = ref<Estudiante | null>(null)
@@ -287,6 +289,39 @@ onMounted(async () => {
             Actualmente no hay datos de cuarto disponibles.
           </div>
         </CardContent>
+      </article>
+
+      <!-- Cambiar contraseña -->
+      <article class="lg:col-span-3">
+        <div class="relative rounded-2xl border border-brand-border bg-white p-6 shadow-sm overflow-hidden">
+          <div class="absolute top-0 right-0 p-4 opacity-10">
+            <KeyRoundIcon class="size-12 text-brand-primary" />
+          </div>
+          <div class="relative z-10 flex flex-col gap-4">
+            <div class="flex items-center gap-2">
+              <div class="bg-brand-primary/10 text-brand-primary flex size-8 shrink-0 items-center justify-center rounded-lg">
+                <KeyRoundIcon class="size-5" />
+              </div>
+              <div>
+                <h3 class="text-lg font-bold text-slate-900">Cambiar contraseña</h3>
+                <p class="text-sm text-muted-foreground">
+                  Actualice su contraseña por motivos de seguridad. Se recomienda cambiarla periódicamente.
+                </p>
+              </div>
+            </div>
+            <Separator class="my-2" />
+            <Button
+              as-child
+              variant="default"
+              class="w-full py-3 text-sm font-semibold"
+            >
+              <RouterLink to="/cambiar-contrasena">
+                Cambiar mi contraseña
+                <ArrowRightIcon class="ml-2 size-4" />
+              </RouterLink>
+            </Button>
+          </div>
+        </div>
       </article>
     </div>
   </div>

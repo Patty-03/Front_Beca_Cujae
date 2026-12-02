@@ -89,14 +89,14 @@ async function leerSesionDesdeToken(): Promise<Session> {
   const roles = rolesFront(permisos)
 
   const ahora = Date.now()
-  const unDia = 24 * 60 * 60 * 1000
+  const treintaDias = 30 * 24 * 60 * 60 * 1000
   const expiraContrasena = data.cambiar_contrasena_antes_de
     ? Date.parse(data.cambiar_contrasena_antes_de)
-    : ahora + unDia
+    : ahora + treintaDias
   const expiresAt =
     data.contrasena_vencida || !Number.isFinite(expiraContrasena)
       ? new Date(ahora).toISOString()
-      : new Date(Math.min(expiraContrasena, ahora + unDia)).toISOString()
+      : new Date(Math.min(expiraContrasena, ahora + treintaDias)).toISOString()
 
   const session: Session = {
     user: {
@@ -106,6 +106,7 @@ async function leerSesionDesdeToken(): Promise<Session> {
       roles,
       permissions: permisos,
       estudianteId: data.estudiante_id ?? null,
+      contrasenaVencida: data.contrasena_vencida,
     },
     expiresAt,
   }

@@ -26,6 +26,7 @@ export interface SessionUser {
   roles: Role[]
   permissions: Permission[]
   estudianteId?: number | null
+  contrasenaVencida?: boolean
 }
 
 export interface Session {

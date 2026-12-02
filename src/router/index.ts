@@ -246,6 +246,23 @@ const router = createRouter({
       ],
     },
     {
+      path: '/cambiar-contrasena',
+      name: 'cambiar-contrasena',
+      component: () => import('@/views/CambiarContrasenaView.vue'),
+      meta: {
+        requiresAuth: true,
+        title: 'Cambiar contraseña',
+      },
+    },
+    {
+      path: '/restablecer-contrasena',
+      name: 'restablecer-contrasena',
+      component: () => import('@/views/RestablecerContrasenaView.vue'),
+      meta: {
+        title: 'Restablecer contraseña',
+      },
+    },
+    {
       path: '/:pathMatch(.*)*',
       name: 'not-found',
       component: () => import('@/views/NotFoundView.vue'),
@@ -257,6 +274,11 @@ const router = createRouter({
 router.beforeEach(async (to) => {
   const auth = useAuthStore()
   await auth.initialize()
+
+  // Si el usuario debe cambiar su contraseña, obligarlo a ir a /cambiar-contrasena
+  if (auth.isAuthenticated && auth.contrasenaVencida && to.name !== 'cambiar-contrasena') {
+    return { name: 'cambiar-contrasena' }
+  }
 
   if (to.name === 'login' && auth.isAuthenticated) {
     return { name: 'inicio' }

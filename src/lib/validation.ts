@@ -171,3 +171,57 @@ export function validarPassword(value: unknown): string {
 
   return value
 }
+
+export function validarContrasenaFuerte(value: string): string {
+  if (typeof value !== 'string' || value.length === 0) {
+    throw new Error('La contraseña es obligatoria.')
+  }
+
+  if (value.length < LIMITES.passwordMinima) {
+    throw new Error(`La contraseña debe tener al menos ${LIMITES.passwordMinima} caracteres.`)
+  }
+
+  if (value.length > LIMITES.passwordMaxima) {
+    throw new Error(`La contraseña no puede superar los ${LIMITES.passwordMaxima} caracteres.`)
+  }
+
+  if (!/[A-Z]/.test(value)) {
+    throw new Error('La contraseña debe contener al menos una letra mayúscula.')
+  }
+
+  if (!/[a-z]/.test(value)) {
+    throw new Error('La contraseña debe contener al menos una letra minúscula.')
+  }
+
+  if (!/[0-9]/.test(value)) {
+    throw new Error('La contraseña debe contener al menos un número.')
+  }
+
+  if (!/[^A-Za-z0-9]/.test(value)) {
+    throw new Error('La contraseña debe contener al menos un símbolo.')
+  }
+
+  return value
+}
+
+export function validarCarnet(value: unknown): string {
+  if (typeof value !== 'string') {
+    throw new Error('El carnet de identidad es obligatorio.')
+  }
+
+  const carnet = normalizarTexto(value)
+
+  if (!carnet) {
+    throw new Error('El carnet de identidad es obligatorio.')
+  }
+
+  if (!/^\d+$/.test(carnet)) {
+    throw new Error('El carnet de identidad debe contener solo números.')
+  }
+
+  if (carnet.length < 8 || carnet.length > 15) {
+    throw new Error('El carnet de identidad debe tener entre 8 y 15 dígitos.')
+  }
+
+  return carnet
+}
