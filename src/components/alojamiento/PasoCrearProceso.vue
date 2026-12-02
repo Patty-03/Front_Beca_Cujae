@@ -120,6 +120,8 @@ watch(() => props.proceso, () => {
     conjuntoReglaId.value = props.proceso.conjuntoReglaId
   }
 })
+
+onMounted(cargar)
 </script>
 
 <template>
