@@ -3,13 +3,15 @@ import type { ProcesoLeer } from '@/types/alojamiento'
 import { computed } from 'vue'
 import {
   ArrowLeftIcon,
+  BedIcon,
   CheckCircle2Icon,
-  CheckIcon,
   ClockIcon,
+  FileTextIcon,
+  HomeIcon,
   PlayIcon,
   SettingsIcon,
   UserCheckIcon,
-  XIcon,
+  AlertTriangleIcon,
 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 
@@ -28,18 +30,20 @@ const props = defineProps<{
   pasoActivo: number
 }>()
 
-const emit = defineEmits(['pasoClick'])
+const emit = defineEmits<{
+  'update:pasoActivo': (id: number) => void
+}>()
 
 const iconosPasos: Record<number, any> = {
   1: SettingsIcon,
-  2: CheckCircle2Icon,
+  2: AlertTriangleIcon,
   3: UserCheckIcon,
   4: PlayIcon,
-  5: ClockIcon,
-  6: ArrowLeftIcon,
-  7: CheckIcon,
-  8: XIcon,
-  9: UserCheckIcon,
+  5: BedIcon,
+  6: ClockIcon,
+  7: CheckCircle2Icon,
+  8: FileTextIcon,
+  9: HomeIcon,
 }
 
 const etiquetasPasos: Record<number, { label: string; descripcion: string }> = {
@@ -64,7 +68,7 @@ const pasosConInfo = computed(() =>
 
 function handleClick(paso: PasoPaso) {
   if (!paso.bloqueado) {
-    emit('pasoClick', paso.id)
+    emit('update:pasoActivo', paso.id)
   }
 }
 </script>
@@ -106,7 +110,7 @@ function handleClick(paso: PasoPaso) {
           >
             <div
               :class="[
-                'relative flex h-10 w-10 items-center justify-center rounded-full border-2 transition-all',
+                'relative flex h-12 w-12 items-center justify-center rounded-full border-2 transition-all',
                 paso.activo
                   ? 'border-brand-primary bg-brand-primary text-brand-primary-foreground'
                   : paso.completado
@@ -124,7 +128,7 @@ function handleClick(paso: PasoPaso) {
               </span>
               <component
                 :is="paso.Icono"
-                class="absolute size-4"
+                class="absolute size-5"
                 :class="[
                   paso.activo || paso.completado
                     ? 'text-brand-primary-foreground'
@@ -134,7 +138,7 @@ function handleClick(paso: PasoPaso) {
             </div>
             <span
               :class="[
-                'text-sm font-medium text-center max-w-[120px]',
+                'text-sm font-medium text-center max-w-[130px]',
                 paso.activo ? 'text-brand-primary' : 'text-muted-foreground',
               ]"
             >

@@ -367,8 +367,7 @@ watch(procesoId, cargar)
       <StepperProceso
         v-else-if="proceso"
         :pasos="pasos"
-        :paso-activo="pasoActivo"
-        @paso-click="irAPaso"
+        v-model:paso-activo="pasoActivo"
       />
 
     <div class="space-y-4">
