@@ -69,10 +69,14 @@ async function handleRestablecer() {
   }
 }
 
+const copiado = ref(false)
+
 function copiarContrasena() {
   if (!contrasenaTemporal.value) return
   navigator.clipboard.writeText(contrasenaTemporal.value)
+  copiado.value = true
   toast.success('Contraseña copiada al portapapeles')
+  setTimeout(() => { copiado.value = false }, 2000)
 }
 
 function irALogin() {
@@ -155,7 +159,7 @@ function irALogin() {
           <div class="flex items-center gap-2 mt-2">
             <Input
               id="contrasena-temporal"
-              :value="contrasenaTemporal.value"
+              :value="contrasenaTemporal"
               readonly
               class="w-full bg-transparent pl-0 pr-10 text-sm font-mono text-brand-primary border-0 focus:ring-0"
             />
