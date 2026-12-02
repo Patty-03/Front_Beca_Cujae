@@ -31,7 +31,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  'update:pasoActivo': (id: number) => void
+  'update:pasoActivo': [number]
 }>()
 
 const iconosPasos: Record<number, any> = {
@@ -98,7 +98,6 @@ function handleClick(paso: PasoPaso) {
       <div class="flex flex-wrap justify-center gap-4 md:gap-8 relative z-10">
         <template v-for="paso in pasosConInfo" :key="paso.id">
           <div
-            :key="paso.id"
             class="flex flex-col items-center gap-2 cursor-pointer group"
             :class="{
               'text-brand-primary': paso.activo,
