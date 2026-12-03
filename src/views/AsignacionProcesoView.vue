@@ -5,19 +5,20 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   AlertCircleIcon,
   ArrowLeftIcon,
-  CheckCircle2Icon,
+  ClipboardListIcon,
   LoaderCircleIcon,
-  ListChecksIcon,
   PlayIcon,
   RefreshCwIcon,
   SettingsIcon,
+  ShieldCheckIcon,
   Trash2Icon,
 } from '@lucide/vue'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import ConfirmDialog from '@/components/infraestructura/ConfirmDialog.vue'
+import NavegacionPasos, { type PasoNavegacion } from '@/components/alojamiento/NavegacionPasos.vue'
 import ConfigurarProcesoTab from '@/components/alojamiento/ConfigurarProcesoTab.vue'
 import EjecutarProcesoTab from '@/components/alojamiento/EjecutarProcesoTab.vue'
 import RevisarProcesoTab from '@/components/alojamiento/RevisarProcesoTab.vue'
@@ -50,11 +51,53 @@ const preasignaciones = ref<PreasignacionLeer[]>([])
 const noAlojados = ref<NoAlojado[]>([])
 const cargando = ref(true)
 const error = ref('')
-const tabActiva = ref('configurar')
+const pasoActivo = ref('configurar')
 const descartarAbierto = ref(false)
 const descartando = ref(false)
 
 const procesoId = computed(() => Number(route.params.procesoId))
+
+const pasos = computed<PasoNavegacion[]>(() => {
+  const estado = proceso.value?.estado ?? 'BORRADOR'
+  const confirmado = estado === 'CONFIRMADO'
+  const enRevision = estado === 'EN_REVISION' || confirmado
+  return [
+    {
+      id: 'configurar',
+      titulo: 'Reglas y ubicación',
+      subtitulo: 'Obligatorias y flexibles',
+      icono: SettingsIcon,
+      completado: enRevision,
+    },
+    {
+      id: 'ejecutar',
+      titulo: 'Motor y ejecución',
+      subtitulo: 'Algoritmo de asignación',
+      icono: PlayIcon,
+      completado: enRevision,
+    },
+    {
+      id: 'revisar',
+      titulo: 'Revisar resultados',
+      subtitulo: 'Cuartos y pendientes',
+      icono: ClipboardListIcon,
+      completado: confirmado,
+      deshabilitado: !enRevision,
+    },
+    {
+      id: 'confirmar',
+      titulo: 'Confirmar reservas',
+      subtitulo: 'Guardar definitivas',
+      icono: ShieldCheckIcon,
+      completado: confirmado,
+      deshabilitado: !enRevision,
+    },
+  ]
+})
+
+function irAPaso(id: string) {
+  pasoActivo.value = id
+}
 
 async function cargarAuxiliares() {
   if (!proceso.value) return
@@ -82,6 +125,14 @@ async function cargar() {
     proceso.value = pr
     periodos.value = pers
     await cargarAuxiliares()
+
+    if (pr.estado === 'BORRADOR') {
+      pasoActivo.value = 'configurar'
+    } else if (pr.estado === 'EN_REVISION') {
+      pasoActivo.value = 'revisar'
+    } else if (pr.estado === 'CONFIRMADO') {
+      pasoActivo.value = 'confirmar'
+    }
   } catch (caught) {
     proceso.value = null
     error.value = caught instanceof Error ? caught.message : 'No se pudo cargar el proceso.'
@@ -196,64 +247,83 @@ watch(procesoId, cargar)
       Cargando proceso...
     </div>
 
-    <Tabs v-else-if="proceso" v-model="tabActiva" class="space-y-4">
-      <TabsList class="w-full overflow-x-auto sm:w-fit">
-        <TabsTrigger value="configurar">
-          <SettingsIcon />
-          Configurar
-        </TabsTrigger>
-        <TabsTrigger value="ejecutar">
-          <PlayIcon />
-          Ejecutar
-        </TabsTrigger>
-        <TabsTrigger value="revisar">
-          <ListChecksIcon />
-          Revisar
-        </TabsTrigger>
-        <TabsTrigger value="confirmar">
-          <CheckCircle2Icon />
-          Confirmar
-        </TabsTrigger>
-      </TabsList>
+    <div v-else-if="proceso" class="space-y-4">
+      <NavegacionPasos
+        :pasos="pasos"
+        :paso-activo="pasoActivo"
+        @ir-paso="irAPaso"
+      />
 
-      <TabsContent value="configurar">
-        <ConfigurarProcesoTab
-          :proceso="proceso"
-          :restricciones="restricciones"
-          @actualizado="recargarTodo"
-          @proceso-cambiado="irAProceso"
-        />
-      </TabsContent>
+      <Card v-if="pasoActivo === 'configurar'">
+        <CardHeader class="pb-3">
+          <CardTitle>1. Reglas y ubicación</CardTitle>
+          <CardDescription>
+            Define qué cuartos se reservan para cada grupo de estudiantes y si las reglas son obligatorias o flexibles.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ConfigurarProcesoTab
+            :proceso="proceso"
+            :restricciones="restricciones"
+            @actualizado="recargarTodo"
+            @proceso-cambiado="irAProceso"
+          />
+        </CardContent>
+      </Card>
 
-      <TabsContent value="ejecutar">
-        <EjecutarProcesoTab
-          :proceso="proceso"
-          :restricciones="restricciones"
-          @actualizado="recargarTodo"
-          @ir-revisar="tabActiva = 'revisar'"
-        />
-      </TabsContent>
+      <Card v-else-if="pasoActivo === 'ejecutar'">
+        <CardHeader class="pb-3">
+          <CardTitle>2. Motor y ejecución</CardTitle>
+          <CardDescription>
+            Elige el algoritmo de asignación y calcula las preasignaciones del proceso.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <EjecutarProcesoTab
+            :proceso="proceso"
+            :restricciones="restricciones"
+            @actualizado="recargarTodo"
+            @ir-revisar="irAPaso('revisar')"
+          />
+        </CardContent>
+      </Card>
 
-      <TabsContent value="revisar">
-        <RevisarProcesoTab
-          :proceso="proceso"
-          :preasignaciones="preasignaciones"
-          :no-alojados="noAlojados"
-          @actualizado="recargarTodo"
-        />
-      </TabsContent>
+      <Card v-else-if="pasoActivo === 'revisar'">
+        <CardHeader class="pb-3">
+          <CardTitle>3. Revisar resultados</CardTitle>
+          <CardDescription>
+            Revisa las preasignaciones, ajusta cuartos y asigna manualmente a los estudiantes pendientes.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <RevisarProcesoTab
+            :proceso="proceso"
+            :preasignaciones="preasignaciones"
+            :no-alojados="noAlojados"
+            @actualizado="recargarTodo"
+          />
+        </CardContent>
+      </Card>
 
-      <TabsContent value="confirmar">
-        <ConfirmarProcesoTab
-          :proceso="proceso"
-          :preasignaciones="preasignaciones"
-          :no-alojados="noAlojados"
-          @actualizado="recargarTodo"
-          @confirmado="recargarTodo"
-          @descartado="volver"
-        />
-      </TabsContent>
-    </Tabs>
+      <Card v-else-if="pasoActivo === 'confirmar'">
+        <CardHeader class="pb-3">
+          <CardTitle>4. Confirmar reservas</CardTitle>
+          <CardDescription>
+            Confirma las preasignaciones como reservas definitivas del proceso.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ConfirmarProcesoTab
+            :proceso="proceso"
+            :preasignaciones="preasignaciones"
+            :no-alojados="noAlojados"
+            @actualizado="recargarTodo"
+            @confirmado="recargarTodo"
+            @descartado="volver"
+          />
+        </CardContent>
+      </Card>
+    </div>
 
     <ConfirmDialog
       :open="descartarAbierto"
