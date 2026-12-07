@@ -11,15 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import ResultadoEjecucionPanel from '@/components/alojamiento/ResultadoEjecucionPanel.vue'
 import { ejecutarProceso } from '@/services/alojamiento'
 import { puedeEjecutarProceso } from '@/lib/alojamiento'
@@ -35,9 +27,6 @@ const ejecutando = ref(false)
 const error = ref('')
 const resultado = ref<ResultadoEjecucion | null>(null)
 
-const algoritmo = ref<'VORAZ' | 'VORAZ_REPARADO' | 'CPSAT' | 'CPSAT_VORAZ'>('VORAZ')
-const base = ref<'FIJANDO_BLOQUEADAS' | 'DESDE_CERO'>('FIJANDO_BLOQUEADAS')
-const tiempoMaximo = ref('')
 const relajarSeleccionadas = ref<number[]>([])
 
 const puedeEjecutar = computed(() => puedeEjecutarProceso(props.proceso.estado) && !ejecutando.value)
@@ -53,13 +42,11 @@ async function ejecutar() {
   ejecutando.value = true
   error.value = ''
   try {
-    const tiempoStr = String(tiempoMaximo.value ?? '').trim()
-    const tiempo = tiempoStr ? Number(tiempoStr) : undefined
     resultado.value = await ejecutarProceso(props.proceso.id, {
-      algoritmo: algoritmo.value,
-      base: base.value,
+      algoritmo: 'CPSAT_VORAZ',
+      base: 'FIJANDO_BLOQUEADAS',
       relajarRestricciones: relajarSeleccionadas.value.length ? [...relajarSeleccionadas.value] : undefined,
-      tiempoMaximo: Number.isFinite(tiempo) ? tiempo : undefined,
+      tiempoMaximo: 300,
     })
     toast.success('Ejecución completada', {
       description: `${resultado.value.alojados} alojados, ${resultado.value.noAlojados.length} no alojados`,
@@ -92,38 +79,9 @@ async function ejecutar() {
     <Card>
       <CardHeader>
         <CardTitle>Ejecutar asignación</CardTitle>
-        <CardDescription>Configura los parámetros del motor y ejecuta para generar preasignaciones.</CardDescription>
+        <CardDescription>Ejecuta el motor (CP-SAT + Voraz) para generar las preasignaciones del proceso.</CardDescription>
       </CardHeader>
       <CardContent class="space-y-4">
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div class="space-y-1.5">
-            <Label>Algoritmo</Label>
-            <Select v-model="algoritmo" :disabled="ejecutando">
-              <SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="VORAZ">Voraz</SelectItem>
-                <SelectItem value="VORAZ_REPARADO">Voraz reparado</SelectItem>
-                <SelectItem value="CPSAT">CP-SAT</SelectItem>
-                <SelectItem value="CPSAT_VORAZ">CP-SAT + Voraz</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div class="space-y-1.5">
-            <Label>Base</Label>
-            <Select v-model="base" :disabled="ejecutando">
-              <SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="FIJANDO_BLOQUEADAS">Fijando bloqueadas</SelectItem>
-                <SelectItem value="DESDE_CERO">Desde cero</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div class="space-y-1.5">
-            <Label for="tiempo-max">Tiempo máximo (s)</Label>
-            <Input id="tiempo-max" v-model="tiempoMaximo" type="number" min="1" placeholder="Opcional" :disabled="ejecutando" />
-          </div>
-        </div>
-
         <div v-if="relajables.length" class="space-y-2">
           <Label>Relajar restricciones deseables (opcional)</Label>
           <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">

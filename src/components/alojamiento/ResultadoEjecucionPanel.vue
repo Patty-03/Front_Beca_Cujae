@@ -4,13 +4,13 @@ import { computed, ref } from 'vue'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatNumber } from '@/lib/format'
 import { AlertCircleIcon, ClockIcon, LockKeyholeIcon, RefreshCwIcon, SearchIcon, UsersIcon } from '@lucide/vue'
 import KpiCard from '@/components/infraestructura/KpiCard.vue'
+import PaginacionLista from '@/components/alojamiento/PaginacionLista.vue'
 
-const PAGE_SIZE = 50
+const TAMANO_PAGINA = 10
 
 const props = withDefaults(
   defineProps<{ resultado: ResultadoEjecucion | null; ejecutando?: boolean; compact?: boolean }>(),
@@ -18,8 +18,8 @@ const props = withDefaults(
 )
 
 const busqueda = ref('')
-const visiblesNo = ref(PAGE_SIZE)
-const visiblesOmitidos = ref(PAGE_SIZE)
+const paginaNo = ref(1)
+const paginaOmitidos = ref(1)
 const noAlojadosFiltrados = computed(() => {
   const texto = busqueda.value.toLowerCase()
   if (!texto) return props.resultado?.noAlojados ?? []
@@ -27,8 +27,19 @@ const noAlojadosFiltrados = computed(() => {
     (n) => n.estudiante.toLowerCase().includes(texto) || n.motivo.toLowerCase().includes(texto) || n.detalle.toLowerCase().includes(texto),
   )
 })
-const noAlojadosVisibles = computed(() => noAlojadosFiltrados.value.slice(0, visiblesNo.value))
-const omitidosVisibles = computed(() => (props.resultado?.omitidos ?? []).slice(0, visiblesOmitidos.value))
+const noAlojadosVisibles = computed(() =>
+  noAlojadosFiltrados.value.slice((paginaNo.value - 1) * TAMANO_PAGINA, paginaNo.value * TAMANO_PAGINA),
+)
+const omitidosVisibles = computed(() =>
+  (props.resultado?.omitidos ?? []).slice(
+    (paginaOmitidos.value - 1) * TAMANO_PAGINA,
+    paginaOmitidos.value * TAMANO_PAGINA,
+  ),
+)
+
+function reiniciarPaginaNo() {
+  paginaNo.value = 1
+}
 
 function varianteEstado(estado: string) {
   const e = estado.toLowerCase()
@@ -64,7 +75,7 @@ function varianteEstado(estado: string) {
         <CardTitle>No alojados</CardTitle>
         <div class="relative md:w-64">
           <SearchIcon class="text-muted-foreground pointer-events-none absolute left-2.5 top-2.5 size-4" />
-          <Input v-model="busqueda" class="pl-8 w-full" placeholder="Buscar estudiante o motivo..." @input="visiblesNo = PAGE_SIZE" />
+          <Input v-model="busqueda" class="pl-8 w-full" placeholder="Buscar estudiante o motivo..." @input="reiniciarPaginaNo" />
         </div>
       </CardHeader>
       <CardContent>
@@ -83,7 +94,11 @@ function varianteEstado(estado: string) {
               </TableRow>
             </TableBody>
           </Table>
-          <Button v-if="noAlojadosFiltrados.length > visiblesNo" variant="outline" class="mt-2 w-full" @click="visiblesNo += PAGE_SIZE">Mostrar más ({{ noAlojadosFiltrados.length - visiblesNo }} restantes)</Button>
+          <PaginacionLista
+            v-model:pagina="paginaNo"
+            :total="noAlojadosFiltrados.length"
+            :tamano="TAMANO_PAGINA"
+          />
         </template>
       </CardContent>
     </Card>
@@ -91,12 +106,20 @@ function varianteEstado(estado: string) {
     <Card v-if="!compact && resultado.omitidos.length">
       <CardHeader><CardTitle>Omitidos</CardTitle><CardDescription>Estudiantes que no entraron en la asignación.</CardDescription></CardHeader>
       <CardContent class="space-y-2">
-        <div v-for="o in omitidosVisibles" :key="o.estudianteId" class="flex flex-wrap items-center justify-between gap-2 rounded border bg-muted/50 p-2 text-sm">
-          <span class="font-medium">{{ o.estudiante }}</span>
-          <span class="text-muted-foreground">{{ o.motivo }}</span>
-          <span class="text-xs text-muted-foreground">{{ o.detalle }}</span>
+        <div
+          v-for="o in omitidosVisibles"
+          :key="o.estudianteId"
+          class="grid grid-cols-1 gap-1 rounded border bg-muted/50 p-2 text-sm sm:grid-cols-[minmax(0,1.2fr)_10rem_minmax(0,2fr)] sm:items-center sm:gap-3"
+        >
+          <span class="truncate font-medium">{{ o.estudiante }}</span>
+          <Badge variant="outline" class="justify-self-start text-xs">{{ o.motivo }}</Badge>
+          <span class="text-xs text-muted-foreground sm:truncate">{{ o.detalle }}</span>
         </div>
-        <Button v-if="resultado.omitidos.length > visiblesOmitidos" variant="outline" class="w-full" @click="visiblesOmitidos += PAGE_SIZE">Mostrar más ({{ resultado.omitidos.length - visiblesOmitidos }} restantes)</Button>
+        <PaginacionLista
+          v-model:pagina="paginaOmitidos"
+          :total="resultado.omitidos.length"
+          :tamano="TAMANO_PAGINA"
+        />
       </CardContent>
     </Card>
 

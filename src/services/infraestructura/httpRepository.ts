@@ -9,6 +9,7 @@ import type {
   DistribucionEstado,
   EdificioDetalle,
   EdificioResumen,
+  EdificioSeleccionable,
   EscaleraResumen,
   EstadoConstructivo,
   InfraestructuraResumen,
@@ -302,6 +303,66 @@ export class HttpInfraestructuraRepository implements InfraestructuraRepository 
   async obtenerEdificios(): Promise<EdificioResumen[]> {
     const { edificios } = await cargarInfraestructura()
     return edificios
+  }
+
+  async obtenerCuartosHabitables(): Promise<{ id: number; label: string }[]> {
+    const arbol = await solicitarApi<EdificioArbol[]>('/estructura/arbol')
+    const lista: { id: number; label: string }[] = []
+    for (const edificio of arbol) {
+      for (const escalera of edificio.escaleras) {
+        for (const cuarto of escalera.cuartos) {
+          if (!cuarto.habitable || !cuarto.activo) continue
+          lista.push({
+            id: cuarto.id,
+            label: `${edificio.nombre} · ${escalera.nombre} · ${cuarto.nombre}`,
+          })
+        }
+      }
+    }
+    lista.sort((a, b) => a.label.localeCompare(b.label))
+    return lista
+  }
+
+  async obtenerArbolCuartosHabitables(): Promise<EdificioSeleccionable[]> {
+    const arbol = await solicitarApi<EdificioArbol[]>('/estructura/arbol')
+    const resultado: EdificioSeleccionable[] = []
+
+    for (const edificio of arbol) {
+      const escaleras: EdificioSeleccionable['escaleras'] = []
+
+      for (const escalera of edificio.escaleras) {
+        const cuartos = escalera.cuartos
+          .filter((cuarto) => cuarto.habitable && cuarto.activo && cuarto.capacidad_maxima > 0)
+          .map((cuarto) => ({
+            id: cuarto.id,
+            nombre: cuarto.nombre,
+            capacidadMaxima: cuarto.capacidad_maxima,
+          }))
+          .sort((a, b) => a.nombre.localeCompare(b.nombre))
+
+        if (cuartos.length === 0) continue
+
+        escaleras.push({
+          id: escalera.id,
+          nombre: escalera.nombre,
+          capacidad: cuartos.reduce((total, cuarto) => total + cuarto.capacidadMaxima, 0),
+          cuartos,
+        })
+      }
+
+      if (escaleras.length === 0) continue
+
+      escaleras.sort((a, b) => a.nombre.localeCompare(b.nombre))
+      resultado.push({
+        id: edificio.id,
+        nombre: edificio.nombre,
+        capacidad: escaleras.reduce((total, escalera) => total + escalera.capacidad, 0),
+        escaleras,
+      })
+    }
+
+    resultado.sort((a, b) => a.nombre.localeCompare(b.nombre))
+    return resultado
   }
 
   async obtenerEdificio(id: number): Promise<EdificioDetalle> {

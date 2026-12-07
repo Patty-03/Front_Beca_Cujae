@@ -8,6 +8,7 @@ import type {
   CuartoResumen,
   EdificioDetalle,
   EdificioResumen,
+  EdificioSeleccionable,
   EscaleraResumen,
   EstadoConstructivo,
   InfraestructuraResumen,
@@ -18,6 +19,8 @@ export interface InfraestructuraRepository {
   obtenerResumen(): Promise<InfraestructuraResumen>
   obtenerEdificios(): Promise<EdificioResumen[]>
   obtenerEdificio(id: number): Promise<EdificioDetalle>
+  obtenerCuartosHabitables(): Promise<{ id: number; label: string }[]>
+  obtenerArbolCuartosHabitables(): Promise<EdificioSeleccionable[]>
   crearEdificio(input: CrearEdificioInput): Promise<EdificioResumen>
   actualizarEdificio(id: number, input: ActualizarEdificioInput): Promise<EdificioResumen>
   eliminarEdificio(id: number): Promise<void>

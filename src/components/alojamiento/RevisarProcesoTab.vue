@@ -1,6 +1,5 @@
 ﻿<script setup lang="ts">
 import type { NoAlojado, PreasignacionLeer, ProcesoLeer } from '@/types/alojamiento'
-import type { EdificioDetalle } from '@/types/infraestructura'
 import { computed, onMounted, ref, watch } from 'vue'
 import {
   AlertCircleIcon,
@@ -36,8 +35,9 @@ import {
   bloquearPreasignaciones,
   quitarPreasignacion,
 } from '@/services/alojamiento'
-import { obtenerEdificio, obtenerEdificios } from '@/services/infraestructura'
+import { obtenerCuartosHabitables } from '@/services/infraestructura'
 import { esSoloLecturaProceso } from '@/lib/alojamiento'
+import PaginacionLista from '@/components/alojamiento/PaginacionLista.vue'
 import { toast } from 'vue-sonner'
 
 const props = defineProps<{
@@ -54,10 +54,9 @@ const asignarCuarto = ref<Record<number, number | ''>>({})
 const ocupando = ref<number | null>(null)
 const bloqueando = ref(false)
 
-const PAGE_GRUPOS = 30
-const PAGE_NO = 50
-const visiblesGrupos = ref(PAGE_GRUPOS)
-const visiblesNo = ref(PAGE_NO)
+const TAMANO_PAGINA = 10
+const paginaGrupos = ref(1)
+const paginaNo = ref(1)
 
 const soloLectura = computed(() => esSoloLecturaProceso(props.proceso.estado))
 
@@ -69,26 +68,28 @@ const gruposPorCuarto = computed(() => {
   }
   return Array.from(map.values()).sort((a, b) => a.cuarto.localeCompare(b.cuarto))
 })
-const gruposVisibles = computed(() => gruposPorCuarto.value.slice(0, visiblesGrupos.value))
-const noAlojadosVisibles = computed(() => props.noAlojados.slice(0, visiblesNo.value))
+const gruposVisibles = computed(() => {
+  const inicio = (paginaGrupos.value - 1) * TAMANO_PAGINA
+  return gruposPorCuarto.value.slice(inicio, inicio + TAMANO_PAGINA)
+})
+const noAlojadosVisibles = computed(() => {
+  const inicio = (paginaNo.value - 1) * TAMANO_PAGINA
+  return props.noAlojados.slice(inicio, inicio + TAMANO_PAGINA)
+})
+
+watch(() => gruposPorCuarto.value.length, (total) => {
+  const maxPaginas = Math.max(1, Math.ceil(total / TAMANO_PAGINA))
+  if (paginaGrupos.value > maxPaginas) paginaGrupos.value = maxPaginas
+})
+watch(() => props.noAlojados.length, (total) => {
+  const maxPaginas = Math.max(1, Math.ceil(total / TAMANO_PAGINA))
+  if (paginaNo.value > maxPaginas) paginaNo.value = maxPaginas
+})
 
 async function cargarCuartos() {
   cargandoCuartos.value = true
   try {
-    const eds = await obtenerEdificios()
-    const detalles = await Promise.all(eds.map((e) => obtenerEdificio(e.id).catch(() => null as EdificioDetalle | null)))
-    const lista: { id: number; label: string }[] = []
-    for (const d of detalles) {
-      if (!d) continue
-      const escMap = new Map(d.escalerasDetalle.map((e) => [e.id, e.nombre]))
-      for (const c of d.cuartosDetalle) {
-        if (!c.estado?.habitable) continue
-        const esc = escMap.get(c.escaleraId) || `Escalera ${c.escaleraId}`
-        lista.push({ id: c.id, label: `${d.nombre} · ${esc} · ${c.nombre}` })
-      }
-    }
-    lista.sort((a, b) => a.label.localeCompare(b.label))
-    cuartosHabitables.value = lista
+    cuartosHabitables.value = await obtenerCuartosHabitables()
   } catch {
     cuartosHabitables.value = []
   } finally {
@@ -170,14 +171,14 @@ async function asignar(n: NoAlojado) {
 
 onMounted(cargarCuartos)
 watch(() => props.proceso.id, () => {
-  visiblesGrupos.value = PAGE_GRUPOS
-  visiblesNo.value = PAGE_NO
+  paginaGrupos.value = 1
+  paginaNo.value = 1
   void cargarCuartos()
 })
 </script>
 
 <template>
-  <div class="space-y-4">
+  <div class="min-w-0 space-y-4">
     <Alert v-if="soloLectura">
       <AlertCircleIcon />
       <AlertTitle>Proceso en solo lectura</AlertTitle>
@@ -207,7 +208,7 @@ watch(() => props.proceso.id, () => {
         </div>
         <template v-else>
           <div class="text-muted-foreground text-xs">
-            Mostrando {{ gruposVisibles.length }} de {{ gruposPorCuarto.length }} cuartos ({{ preasignaciones.length }} preasignaciones)
+            {{ preasignaciones.length }} preasignaciones en {{ gruposPorCuarto.length }} cuarto(s)
           </div>
           <div v-for="g in gruposVisibles" :key="g.cuartoId" class="rounded-lg border">
           <div class="bg-muted/40 flex items-center justify-between gap-2 border-b px-3 py-2">
@@ -247,9 +248,11 @@ watch(() => props.proceso.id, () => {
             </div>
           </div>
           </div>
-          <Button v-if="gruposPorCuarto.length > visiblesGrupos" variant="outline" class="w-full" @click="visiblesGrupos += PAGE_GRUPOS">
-            Mostrar m�s cuartos ({{ gruposPorCuarto.length - visiblesGrupos }} restantes)
-          </Button>
+          <PaginacionLista
+            v-model:pagina="paginaGrupos"
+            :total="gruposPorCuarto.length"
+            :tamano="TAMANO_PAGINA"
+          />
         </template>
       </CardContent>
     </Card>
@@ -264,7 +267,7 @@ watch(() => props.proceso.id, () => {
         </div>
         <div v-else class="overflow-x-auto">
           <div class="text-muted-foreground px-6 pb-2 text-xs">
-            Mostrando {{ noAlojadosVisibles.length }} de {{ noAlojados.length }} estudiantes
+            {{ noAlojados.length }} estudiante(s) sin cuarto
           </div>
           <Table>
             <TableHeader>
@@ -281,13 +284,13 @@ watch(() => props.proceso.id, () => {
                   <div class="font-medium">{{ n.estudiante }}</div>
                   <div class="text-muted-foreground text-xs">ID {{ n.estudianteId }}</div>
                 </TableCell>
-                <TableCell>
+                <TableCell class="whitespace-normal">
                   <div class="flex items-center gap-2">
                     <span class="text-sm">{{ n.motivo }}</span>
                     <Badge v-if="n.seResolveriaRelajando" variant="outline" class="text-xs">Relajando sí</Badge>
                   </div>
                 </TableCell>
-                <TableCell class="text-muted-foreground text-sm">{{ n.detalle }}</TableCell>
+                <TableCell class="text-muted-foreground text-sm whitespace-normal break-words">{{ n.detalle }}</TableCell>
                 <TableCell v-if="!soloLectura">
                   <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
                     <Select v-model="asignarCuarto[n.estudianteId]">
@@ -304,10 +307,12 @@ watch(() => props.proceso.id, () => {
               </TableRow>
             </TableBody>
           </Table>
-          <div v-if="noAlojados.length > visiblesNo" class="px-6 pt-3">
-            <Button variant="outline" class="w-full" @click="visiblesNo += PAGE_NO">
-              Mostrar m�s ({{ noAlojados.length - visiblesNo }} restantes)
-            </Button>
+          <div class="px-6">
+            <PaginacionLista
+              v-model:pagina="paginaNo"
+              :total="noAlojados.length"
+              :tamano="TAMANO_PAGINA"
+            />
           </div>
         </div>
         <p v-if="!soloLectura && noAlojados.length" class="text-muted-foreground px-6 pb-4 text-xs">

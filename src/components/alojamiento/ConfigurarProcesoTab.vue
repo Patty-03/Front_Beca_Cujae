@@ -1,13 +1,18 @@
 ﻿<script setup lang="ts">
 import type { ProcesoLeer, RestriccionCrearInput, RestriccionLeer } from '@/types/alojamiento'
 import type { ConjuntoLeer, ConjuntoResumen, ConjuntoVersionInput } from '@/types/reglas'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   AlertCircleIcon,
+  ArrowRightIcon,
   CopyIcon,
+  LightbulbIcon,
   LoaderCircleIcon,
+  LockIcon,
   PlusIcon,
   RefreshCwIcon,
+  ShieldCheckIcon,
+  SlidersHorizontalIcon,
   Trash2Icon,
 } from '@lucide/vue'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -24,7 +29,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
@@ -36,17 +40,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import ConfirmDialog from '@/components/infraestructura/ConfirmDialog.vue'
 import EditorConjuntoRegla from '@/components/reglas/EditorConjuntoRegla.vue'
-import SelectorCuartos from '@/components/alojamiento/SelectorCuartos.vue'
+import SelectorCuartosDialog from '@/components/alojamiento/SelectorCuartosDialog.vue'
 import {
   agregarRestricciones,
   crearProceso,
@@ -64,6 +60,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   actualizado: []
   'proceso-cambiado': [id: number]
+  'ir-motor': []
 }>()
 
 const cargando = ref(false)
@@ -85,8 +82,14 @@ const restriccionForm = ref({
 const agregandoRestriccion = ref(false)
 const restriccionAQuitar = ref<RestriccionLeer | null>(null)
 const quitando = ref(false)
+const selectorCuartosAbierto = ref(false)
 
 const soloLectura = computed(() => esSoloLecturaProceso(props.proceso.estado))
+
+const estrictaObligatoria = computed({
+  get: () => !restriccionForm.value.relajable,
+  set: (obligatoria: boolean) => { restriccionForm.value.relajable = !obligatoria },
+})
 
 async function cargar() {
   cargando.value = true
@@ -210,11 +213,21 @@ async function confirmarQuitar() {
   }
 }
 
+let cargarTimer: ReturnType<typeof setTimeout> | undefined
+
+function cargarDebounced() {
+  clearTimeout(cargarTimer)
+  cargarTimer = setTimeout(() => void cargar(), 300)
+}
+
 watch(() => props.proceso.id, () => {
   restriccionForm.value.conjuntoReglaId = props.proceso.conjuntoReglaId
+  cargarDebounced()
+}, { deep: true })
+onMounted(() => {
   void cargar()
 })
-onMounted(cargar)
+onUnmounted(() => clearTimeout(cargarTimer))
 </script>
 
 <template>
@@ -231,115 +244,126 @@ onMounted(cargar)
       <AlertDescription>Este proceso está {{ proceso.estado.toLowerCase() }} y no admite modificaciones.</AlertDescription>
     </Alert>
 
-    <div class="grid gap-4 lg:grid-cols-2">
-      <Card>
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+      <!-- Izquierda: Reglas por edificio o cuarto -->
+      <Card class="lg:col-span-7">
         <CardHeader>
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <CardTitle>Reglas base del proceso</CardTitle>
-              <CardDescription>Conjunto de reglas que define las condiciones y prioridades de asignación.</CardDescription>
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <CardTitle class="text-lg">Reglas por edificio o cuarto</CardTitle>
+              <Badge variant="secondary" class="tabular-nums">{{ restricciones.length }}</Badge>
             </div>
             <Button variant="outline" size="sm" :disabled="soloLectura || cargando" @click="versionDialogAbierto = true">
               <CopyIcon />
               Nueva versión
             </Button>
           </div>
+          <CardDescription>
+            Define qué edificios o cuartos se reservan para cada grupo y si el motor puede flexibilizarlos cuando falten plazas.
+          </CardDescription>
         </CardHeader>
         <CardContent class="space-y-3">
           <div v-if="cargando" class="text-muted-foreground flex items-center gap-2 text-sm">
-            <LoaderCircleIcon class="animate-spin" /> Cargando reglas...
+            <LoaderCircleIcon class="animate-spin" />
+            Cargando reglas...
           </div>
+
           <template v-else-if="conjunto">
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="bg-muted/40 flex flex-wrap items-center gap-2 rounded border p-2 text-sm">
               <span class="font-medium">{{ conjunto.nombre }}</span>
               <Badge variant="secondary">v{{ conjunto.version }}</Badge>
               <Badge :variant="conjunto.vigente ? 'default' : 'outline'">{{ conjunto.vigente ? 'Vigente' : 'Histórico' }}</Badge>
             </div>
-            <div>
-              <div class="text-muted-foreground mb-1 text-xs font-medium uppercase">Condiciones ({{ conjunto.condiciones.length }})</div>
-              <div v-if="conjunto.condiciones.length" class="space-y-1">
-                <div v-for="c in conjunto.condiciones" :key="c.id" class="rounded border bg-muted/40 px-2 py-1 text-sm">
-                  {{ c.atributo }} {{ c.operador }} {{ c.valorTexto ?? c.valorEntero ?? c.valorFecha ?? c.valorPermitido ?? (c.valorBool != null ? String(c.valorBool) : c.parametro ?? '') }}
+
+            <div class="flex flex-col gap-2">
+              <div
+                v-for="r in restricciones"
+                :key="r.id"
+                class="flex items-start justify-between gap-3 rounded border border-border bg-card p-3"
+              >
+                <div class="flex min-w-0 flex-col gap-1.5">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-semibold text-foreground">{{ r.cuarto }}</span>
+                    <Badge :variant="r.relajable ? 'outline' : 'secondary'">
+                      <SlidersHorizontalIcon v-if="r.relajable" class="size-3" />
+                      <LockIcon v-else class="size-3" />
+                      {{ r.relajable ? 'Flexible (relajable)' : 'Obligatoria' }}
+                    </Badge>
+                    <Badge v-if="r.exclusiva" class="border-blue-200 bg-blue-50 text-blue-800">
+                      <ShieldCheckIcon class="size-3" />
+                      Uso exclusivo
+                    </Badge>
+                  </div>
+                  <p class="text-xs text-muted-foreground">
+                    Grupo: <strong class="font-medium text-foreground">{{ r.conjunto }} (v{{ r.conjuntoVersion }})</strong>
+                    · {{ r.relajable ? 'Se intenta cumplir; si faltan plazas, el motor puede reubicarlos.' : 'El motor nunca romperá esta regla.' }}
+                  </p>
                 </div>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  :disabled="soloLectura"
+                  title="Quitar regla"
+                  @click="restriccionAQuitar = r"
+                >
+                  <Trash2Icon />
+                </Button>
               </div>
-              <div v-else class="text-muted-foreground text-sm">Sin condiciones.</div>
-            </div>
-            <div>
-              <div class="text-muted-foreground mb-1 text-xs font-medium uppercase">Prioridades ({{ conjunto.prioridades.length }})</div>
-              <div v-if="conjunto.prioridades.length" class="space-y-1">
-                <div v-for="p in conjunto.prioridades" :key="p.id" class="rounded border bg-muted/40 px-2 py-1 text-sm">
-                  {{ p.atributo }} · {{ p.tipo }} <span v-if="p.orden">orden {{ p.orden }}</span> <span v-if="p.sentido">{{ p.sentido }}</span>
-                </div>
+
+              <div v-if="restricciones.length === 0" class="text-muted-foreground py-6 text-center text-sm">
+                Sin reglas de ubicación configuradas.
               </div>
-              <div v-else class="text-muted-foreground text-sm">Sin prioridades.</div>
             </div>
-            <p class="text-muted-foreground text-xs">
+
+            <div class="flex items-start gap-2 rounded border border-border bg-muted p-3" v-once>
+              <LightbulbIcon class="mt-0.5 size-4 shrink-0 text-primary" />
+              <p class="text-xs text-muted-foreground">
+                <strong class="font-semibold text-foreground">Consejo:</strong> Usa
+                <strong class="font-medium text-foreground">Flexible (relajable)</strong> para preferencias de cercanía o facultad.
+                Si marque demasiadas reglas como <strong class="font-medium text-foreground">Obligatorias</strong>, más estudiantes podrían quedar sin cuarto.
+              </p>
+            </div>
+
+            <p class="text-xs text-muted-foreground">
               Al crear una nueva versión se genera un proceso derivado con las reglas actualizadas, se copian las restricciones y se descarta el proceso actual.
             </p>
           </template>
         </CardContent>
       </Card>
 
-      <Card>
+      <!-- Derecha: Agregar regla de ubicación -->
+      <Card v-if="!soloLectura" class="lg:col-span-5">
         <CardHeader>
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <CardTitle>Restricciones de ubicación</CardTitle>
-              <CardDescription>Asocian cuartos a reglas (obligatorias o deseables, relajables/exclusivas).</CardDescription>
-            </div>
-            <Button variant="outline" size="icon-sm" title="Refrescar" @click="emit('actualizado')">
-              <RefreshCwIcon />
-            </Button>
-          </div>
+          <CardTitle class="text-lg">Agregar regla de ubicación</CardTitle>
+          <CardDescription>Asigna un grupo de estudiantes a un edificio o cuarto específico.</CardDescription>
         </CardHeader>
-        <CardContent class="px-0">
-          <div class="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Cuarto</TableHead>
-                  <TableHead>Conjunto</TableHead>
-                  <TableHead>Tipo</TableHead>
-                  <TableHead class="text-right">Acciones</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                <TableRow v-if="restricciones.length === 0">
-                  <TableCell colspan="4">
-                    <div class="text-muted-foreground py-6 text-center text-sm">Sin restricciones configuradas.</div>
-                  </TableCell>
-                </TableRow>
-                <TableRow v-for="r in restricciones" :key="r.id">
-                  <TableCell class="font-medium">{{ r.cuarto }}</TableCell>
-                  <TableCell class="text-sm">{{ r.conjunto }} <span class="text-muted-foreground">(v{{ r.conjuntoVersion }})</span></TableCell>
-                  <TableCell>
-                    <div class="flex flex-wrap gap-1">
-                      <Badge :variant="r.relajable ? 'outline' : 'secondary'">{{ r.relajable ? 'Deseable' : 'Obligatoria' }}</Badge>
-                      <Badge v-if="r.exclusiva" variant="destructive">Exclusiva</Badge>
-                    </div>
-                  </TableCell>
-                  <TableCell class="text-right">
-                    <Button variant="ghost" size="icon-sm" :disabled="soloLectura" title="Quitar" @click="restriccionAQuitar = r">
-                      <Trash2Icon />
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              </TableBody>
-            </Table>
+        <CardContent class="space-y-4">
+          <div class="space-y-1.5">
+            <Label>1. ¿Qué cuartos quieres configurar?</Label>
+            <div class="flex items-center justify-between gap-3 rounded border border-border bg-card p-3">
+              <span class="min-w-0 text-sm">
+                <template v-if="restriccionForm.cuartoIds.length">
+                  <span class="font-semibold text-foreground">{{ restriccionForm.cuartoIds.length }}</span>
+                  <span class="text-muted-foreground"> cuarto(s) seleccionado(s)</span>
+                </template>
+                <span v-else class="text-muted-foreground">Sin cuartos seleccionados</span>
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                :disabled="soloLectura"
+                class="shrink-0"
+                @click="selectorCuartosAbierto = true"
+              >
+                <PlusIcon />
+                Seleccionar cuartos
+              </Button>
+            </div>
           </div>
-        </CardContent>
-      </Card>
-    </div>
 
-    <Card v-if="!soloLectura">
-      <CardHeader>
-        <CardTitle>Agregar restricción</CardTitle>
-        <CardDescription>Selecciona el conjunto de reglas, el alcance de cuartos y el tipo de restricción.</CardDescription>
-      </CardHeader>
-      <CardContent class="space-y-4">
-        <div class="grid gap-4 sm:grid-cols-3">
-          <div class="space-y-1.5 sm:col-span-1">
-            <Label>Conjunto de reglas</Label>
+          <div class="space-y-1.5">
+            <Label>2. ¿Para qué grupo de estudiantes?</Label>
             <Select v-model="restriccionForm.conjuntoReglaId">
               <SelectTrigger class="w-full"><SelectValue placeholder="Seleccionar conjunto" /></SelectTrigger>
               <SelectContent>
@@ -347,37 +371,67 @@ onMounted(cargar)
               </SelectContent>
             </Select>
           </div>
-          <div class="flex flex-col justify-end gap-2">
-            <label class="flex items-center gap-2 text-sm">
-              <input v-model="restriccionForm.relajable" type="checkbox" class="border-input size-4 rounded" />
-              Deseable (relajable)
+
+          <fieldset class="space-y-2">
+            <legend class="text-sm font-semibold text-foreground mb-1">3. ¿Qué tan estricta es esta regla?</legend>
+            <label
+              class="flex cursor-pointer items-start gap-2 rounded border p-3"
+              :class="estrictaObligatoria ? 'border-primary bg-secondary/40' : 'border-border bg-card hover:bg-muted'"
+            >
+              <input v-model="estrictaObligatoria" type="radio" :value="true" class="mt-0.5 size-4 accent-primary" />
+              <span class="flex flex-col gap-0.5">
+                <span class="text-sm font-semibold text-foreground">Obligatoria (siempre se cumple)</span>
+                <span class="text-xs text-muted-foreground">El algoritmo nunca asignará fuera de esta regla, aunque falten plazas.</span>
+              </span>
             </label>
-            <label class="flex items-center gap-2 text-sm">
-              <input v-model="restriccionForm.exclusiva" type="checkbox" class="border-input size-4 rounded" />
-              Exclusiva
+            <label
+              class="flex cursor-pointer items-start gap-2 rounded border p-3"
+              :class="!estrictaObligatoria ? 'border-primary bg-secondary/40' : 'border-border bg-card hover:bg-muted'"
+            >
+              <input v-model="estrictaObligatoria" type="radio" :value="false" class="mt-0.5 size-4 accent-primary" />
+              <span class="flex flex-col gap-0.5">
+                <span class="text-sm font-semibold text-foreground">Flexible (relajable)</span>
+                <span class="text-xs text-muted-foreground">Es una preferencia: si no alcanza el espacio, el motor puede ceder para ubicar a más estudiantes.</span>
+              </span>
             </label>
+          </fieldset>
+
+          <label class="flex cursor-pointer items-start gap-2 rounded border border-border bg-muted p-3">
+            <input v-model="restriccionForm.exclusiva" type="checkbox" class="mt-0.5 size-4 rounded border-input accent-primary" />
+            <span class="flex flex-col gap-0.5">
+              <span class="text-sm font-semibold text-foreground">Uso exclusivo de estos cuartos</span>
+              <span class="text-xs text-muted-foreground">Si sobran camas, no podrán ocuparse con estudiantes de otros grupos.</span>
+            </span>
+          </label>
+
+          <div class="flex justify-end border-t border-border pt-3">
+            <Button :disabled="agregandoRestriccion" @click="agregar" class="w-full">
+              <LoaderCircleIcon v-if="agregandoRestriccion" class="animate-spin" />
+              <PlusIcon v-else />
+              Agregar regla de ubicación
+            </Button>
           </div>
-        </div>
-        <div class="space-y-1.5">
-          <Label>Cuartos</Label>
-          <SelectorCuartos v-model:modeloValue="restriccionForm.cuartoIds" />
-        </div>
-        <div class="flex justify-end">
-          <Button :disabled="agregandoRestriccion" @click="agregar">
-            <LoaderCircleIcon v-if="agregandoRestriccion" class="animate-spin" />
-            <PlusIcon v-else />
-            Agregar restricción
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
+        </CardContent>
+      </Card>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-4">
+      <span class="text-sm text-muted-foreground">
+        Cuando tus reglas estén listas, pasa al motor para calcular las asignaciones.
+      </span>
+      <Button @click="emit('ir-motor')">
+        Continuar a Motor y ejecución
+        <ArrowRightIcon />
+      </Button>
+    </div>
 
     <Dialog v-model:open="versionDialogAbierto">
       <DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>Nueva versión de reglas base</DialogTitle>
           <DialogDescription>
-            Ajusta condiciones y prioridades. Al confirmar se creará un proceso derivado con la nueva versión, se copiarán las restricciones y se descartará el proceso actual.
+            Ajusta condiciones y prioridades. Al confirmar se creará un proceso derivado con la nueva versión,
+            se copiarán las restricciones y se descartará el proceso actual.
           </DialogDescription>
         </DialogHeader>
         <EditorConjuntoRegla
@@ -402,12 +456,17 @@ onMounted(cargar)
 
     <ConfirmDialog
       :open="restriccionAQuitar !== null"
-      titulo="Quitar restricción"
-      :descripcion="`Se eliminará la restricción sobre el cuarto &quot;${restriccionAQuitar?.cuarto ?? ''}&quot;.`"
+      titulo="Quitar regla de ubicación"
+      :descripcion="`Se eliminará la regla sobre el cuarto ${restriccionAQuitar?.cuarto ?? ''}.`"
       confirm-label="Quitar"
       :cargando="quitando"
       @update:open="(v) => { if (!v) restriccionAQuitar = null }"
       @confirmar="confirmarQuitar"
+    />
+
+    <SelectorCuartosDialog
+      v-model:open="selectorCuartosAbierto"
+      v-model:modeloValue="restriccionForm.cuartoIds"
     />
   </div>
 </template>

@@ -15,12 +15,13 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import ConfirmDialog from '@/components/infraestructura/ConfirmDialog.vue'
+import PaginacionLista from '@/components/alojamiento/PaginacionLista.vue'
 import { confirmarProceso, descartarProceso } from '@/services/alojamiento'
 import { formatNumber } from '@/lib/format'
 import { puedeConfirmarProceso, puedeDescartarProceso } from '@/lib/alojamiento'
 import { toast } from 'vue-sonner'
 
-const PAGE = 50
+const TAMANO_PAGINA = 10
 
 const props = defineProps<{
   proceso: ProcesoLeer
@@ -35,21 +36,33 @@ const descartarAbierto = ref(false)
 const confirmando = ref(false)
 const descartando = ref(false)
 const resultado = ref<{ reservas: number; excluidos: number } | null>(null)
-const visibles = ref(PAGE)
-const visiblesResumen = ref(PAGE)
+const pagina = ref(1)
+const paginaResumen = ref(1)
 
 const esConfirmado = computed(() => props.proceso.estado === 'CONFIRMADO')
 const puedeConfirmar = computed(() =>
   puedeConfirmarProceso(props.proceso, props.preasignaciones.length - excluidos.value.length > 0),
 )
-const preasignacionesVisibles = computed(() => props.preasignaciones.slice(0, visibles.value))
-const preasignacionesResumenVisibles = computed(() => props.preasignaciones.slice(0, visiblesResumen.value))
+const preasignacionesVisibles = computed(() => {
+  const inicio = (pagina.value - 1) * TAMANO_PAGINA
+  return props.preasignaciones.slice(inicio, inicio + TAMANO_PAGINA)
+})
+const preasignacionesResumenVisibles = computed(() => {
+  const inicio = (paginaResumen.value - 1) * TAMANO_PAGINA
+  return props.preasignaciones.slice(inicio, inicio + TAMANO_PAGINA)
+})
 
 watch(() => props.proceso.id, () => {
   excluidos.value = []
   resultado.value = null
-  visibles.value = PAGE
-  visiblesResumen.value = PAGE
+  pagina.value = 1
+  paginaResumen.value = 1
+})
+
+watch(() => props.preasignaciones.length, (total) => {
+  const maxPaginas = Math.max(1, Math.ceil(total / TAMANO_PAGINA))
+  if (pagina.value > maxPaginas) pagina.value = maxPaginas
+  if (paginaResumen.value > maxPaginas) paginaResumen.value = maxPaginas
 })
 
 function toggleExcluido(id: number) {
@@ -140,7 +153,7 @@ async function descartar() {
         </div>
         <div v-else class="overflow-x-auto">
           <div class="text-muted-foreground px-6 pb-2 text-xs">
-            Mostrando {{ formatNumber(preasignacionesVisibles.length) }} de {{ formatNumber(preasignaciones.length) }} preasignaciones
+            {{ formatNumber(preasignaciones.length) }} preasignaciones en total
           </div>
           <Table>
             <TableHeader>
@@ -172,10 +185,12 @@ async function descartar() {
               </TableRow>
             </TableBody>
           </Table>
-          <div v-if="preasignaciones.length > visibles" class="px-6 pt-3">
-            <Button variant="outline" class="w-full" @click="visibles += PAGE">
-              Mostrar más ({{ formatNumber(preasignaciones.length - visibles) }} restantes)
-            </Button>
+          <div class="px-6">
+            <PaginacionLista
+              v-model:pagina="pagina"
+              :total="preasignaciones.length"
+              :tamano="TAMANO_PAGINA"
+            />
           </div>
         </div>
         <div class="flex flex-wrap justify-end gap-2 px-6 pt-4">
@@ -201,7 +216,7 @@ async function descartar() {
       <CardContent class="px-0">
         <div class="overflow-x-auto">
           <div class="text-muted-foreground px-6 pb-2 text-xs">
-            Mostrando {{ formatNumber(preasignacionesResumenVisibles.length) }} de {{ formatNumber(preasignaciones.length) }} preasignaciones
+            {{ formatNumber(preasignaciones.length) }} preasignaciones en total
           </div>
           <Table>
             <TableHeader>
@@ -219,10 +234,12 @@ async function descartar() {
               </TableRow>
             </TableBody>
           </Table>
-          <div v-if="preasignaciones.length > visiblesResumen" class="px-6 pt-3">
-            <Button variant="outline" class="w-full" @click="visiblesResumen += PAGE">
-              Mostrar m�s ({{ formatNumber(preasignaciones.length - visiblesResumen) }} restantes)
-            </Button>
+          <div class="px-6">
+            <PaginacionLista
+              v-model:pagina="paginaResumen"
+              :total="preasignaciones.length"
+              :tamano="TAMANO_PAGINA"
+            />
           </div>
         </div>
       </CardContent>

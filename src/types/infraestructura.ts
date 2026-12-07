@@ -69,6 +69,26 @@ export interface EdificioDetalle extends EdificioResumen {
   cuartosDetalle: CuartoResumen[]
 }
 
+export interface CuartoSeleccionable {
+  id: number
+  nombre: string
+  capacidadMaxima: number
+}
+
+export interface EscaleraSeleccionable {
+  id: number
+  nombre: string
+  capacidad: number
+  cuartos: CuartoSeleccionable[]
+}
+
+export interface EdificioSeleccionable {
+  id: number
+  nombre: string
+  capacidad: number
+  escaleras: EscaleraSeleccionable[]
+}
+
 export interface CrearEdificioInput {
   nombre: string
   estadoConstructivoId?: number

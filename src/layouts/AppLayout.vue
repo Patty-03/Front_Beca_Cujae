@@ -13,9 +13,9 @@ import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
       Saltar al contenido principal
     </a>
     <AppSidebar />
-    <SidebarInset id="contenido-principal" tabindex="-1">
+    <SidebarInset id="contenido-principal" tabindex="-1" class="min-w-0">
       <AppHeader />
-      <div class="flex flex-1 flex-col gap-6 p-4 md:p-6">
+      <div class="flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-6">
         <RouterView />
       </div>
     </SidebarInset>

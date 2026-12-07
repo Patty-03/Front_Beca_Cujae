@@ -83,6 +83,7 @@ const prioridades = ref<PrioridadInput[]>(
       orden: p.orden,
     }
     if (p.sentido != null) entrada.sentido = p.sentido as PrioridadInput['sentido']
+    if (p.nulosAlFinal != null) entrada.nulosAlFinal = p.nulosAlFinal
     if (p.nivelAgrupamiento != null)
       entrada.nivelAgrupamiento = p.nivelAgrupamiento as PrioridadInput['nivelAgrupamiento']
     if (p.parametro != null) entrada.parametro = p.parametro
@@ -493,6 +494,31 @@ function etiquetaAtributo(id: number | '') {
   const a = atributos.value.find((at) => at.id === Number(id))
   return a ? a.nombre : 'Seleccionar atributo'
 }
+
+function fraseOperador(id: number | ''): string {
+  const simbolo = operadores.value.find((o) => o.id === id)?.simbolo ?? ''
+  const mapa: Record<string, string> = {
+    IGUAL: 'es igual a',
+    DISTINTO: 'es distinto de',
+    MAYOR_IGUAL: 'es mayor o igual a',
+    MENOR_IGUAL: 'es menor o igual a',
+    PARAMETRO: 'con parámetro',
+  }
+  return mapa[simbolo] ?? simbolo
+}
+
+function valorLegible(c: CondicionInput): string {
+  return obtenerValorTexto(c).replace(/^= /, '')
+}
+
+function etiquetaSentido(p: PrioridadInput): string {
+  if (p.tipo === 'ORDEN')
+    return p.sentido === 'DESC'
+      ? 'De mayor a menor (mayor primero)'
+      : 'De menor a mayor (1.º primero)'
+  if (p.tipo === 'AGRUPAMIENTO') return `Agrupar por ${p.nivelAgrupamiento ?? ''}`
+  return 'Conservar asignación anterior'
+}
 </script>
 
 <template>
@@ -514,18 +540,17 @@ function etiquetaAtributo(id: number | '') {
 
     <Alert v-if="enUso">
       <AlertCircleIcon />
-      <AlertTitle>Conjunto en uso</AlertTitle>
+      <AlertTitle>Este grupo ya se usa en otros procesos</AlertTitle>
       <AlertDescription>
-        Este conjunto ya está asignado a procesos activos. Al guardar se creará
-        una versión nueva; no se modificarán los procesos existentes.
+        Al guardar, crearemos una nueva versión para este proceso sin modificar las asignaciones anteriores.
       </AlertDescription>
     </Alert>
 
     <Card>
       <CardHeader>
-        <CardTitle>Condiciones (obligatorias)</CardTitle>
+        <CardTitle class="text-lg">1. ¿Qué estudiantes cumplen esta regla?</CardTitle>
         <CardDescription>
-          Un estudiante cumple el conjunto si cumple todas las condiciones.
+          El estudiante debe cumplir todas estas condiciones para entrar en el grupo.
         </CardDescription>
       </CardHeader>
       <CardContent class="space-y-3">

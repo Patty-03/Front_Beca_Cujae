@@ -16,6 +16,7 @@ import type {
   CuartoResumen,
   EdificioDetalle,
   EdificioResumen,
+  EdificioSeleccionable,
   EscaleraResumen,
   EstadoConstructivo,
   EventoAuditoria,
@@ -226,6 +227,78 @@ export async function obtenerEdificio(id: number): Promise<EdificioDetalle> {
       .map(resumenEscalera),
     cuartosDetalle: cuartosDeEdificio(id).map(resumenCuarto),
   }
+}
+
+export async function obtenerCuartosHabitables(): Promise<{ id: number; label: string }[]> {
+  await delay()
+  const lista: { id: number; label: string }[] = []
+  for (const edificio of edificios) {
+    for (const escalera of escaleras.filter((e) => e.edificioId === edificio.id)) {
+      for (const cuarto of cuartosDeEscalera(escalera.id)) {
+        const estado = estadosConstructivos.find((e) => e.id === cuarto.estadoConstructivoId)
+        if (estado && !estado.habitable) continue
+        lista.push({
+          id: cuarto.id,
+          label: `${edificio.nombre} · ${escalera.nombre} · ${cuarto.nombre}`,
+        })
+      }
+    }
+  }
+  lista.sort((a, b) => a.label.localeCompare(b.label))
+  return lista
+}
+
+export async function obtenerArbolCuartosHabitables(): Promise<EdificioSeleccionable[]> {
+  await delay()
+  const resultado: EdificioSeleccionable[] = []
+
+  for (const edificio of edificios) {
+    const escalerasSeleccionables: EdificioSeleccionable['escaleras'] = []
+
+    for (const escalera of escaleras.filter((item) => item.edificioId === edificio.id)) {
+      const cuartosSeleccionables = cuartosDeEscalera(escalera.id)
+        .filter((cuarto) => {
+          const estado = estadosConstructivos.find(
+            (item) => item.id === cuarto.estadoConstructivoId,
+          )
+          return Boolean(estado?.habitable) && cuarto.capacidadMaxima > 0
+        })
+        .map((cuarto) => ({
+          id: cuarto.id,
+          nombre: cuarto.nombre,
+          capacidadMaxima: cuarto.capacidadMaxima,
+        }))
+        .sort((a, b) => a.nombre.localeCompare(b.nombre))
+
+      if (cuartosSeleccionables.length === 0) continue
+
+      escalerasSeleccionables.push({
+        id: escalera.id,
+        nombre: escalera.nombre,
+        capacidad: cuartosSeleccionables.reduce(
+          (total, cuarto) => total + cuarto.capacidadMaxima,
+          0,
+        ),
+        cuartos: cuartosSeleccionables,
+      })
+    }
+
+    if (escalerasSeleccionables.length === 0) continue
+
+    escalerasSeleccionables.sort((a, b) => a.nombre.localeCompare(b.nombre))
+    resultado.push({
+      id: edificio.id,
+      nombre: edificio.nombre,
+      capacidad: escalerasSeleccionables.reduce(
+        (total, escalera) => total + escalera.capacidad,
+        0,
+      ),
+      escaleras: escalerasSeleccionables,
+    })
+  }
+
+  resultado.sort((a, b) => a.nombre.localeCompare(b.nombre))
+  return resultado
 }
 
 export async function crearEdificio(input: CrearEdificioInput): Promise<EdificioResumen> {
@@ -508,6 +581,8 @@ export const demoInfraestructuraRepository: InfraestructuraRepository = {
   obtenerResumen,
   obtenerEdificios,
   obtenerEdificio,
+  obtenerCuartosHabitables,
+  obtenerArbolCuartosHabitables,
   crearEdificio,
   actualizarEdificio,
   eliminarEdificio,

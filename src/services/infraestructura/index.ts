@@ -18,6 +18,8 @@ export const obtenerEstadosConstructivos = () => repositorio.obtenerEstadosConst
 export const obtenerResumen = () => repositorio.obtenerResumen()
 export const obtenerEdificios = () => repositorio.obtenerEdificios()
 export const obtenerEdificio = (id: number) => repositorio.obtenerEdificio(id)
+export const obtenerCuartosHabitables = () => repositorio.obtenerCuartosHabitables()
+export const obtenerArbolCuartosHabitables = () => repositorio.obtenerArbolCuartosHabitables()
 
 export const crearEdificio = (input: CrearEdificioInput) => repositorio.crearEdificio(input)
 export const actualizarEdificio = (id: number, input: ActualizarEdificioInput) =>

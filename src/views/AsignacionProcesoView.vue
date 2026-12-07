@@ -1,6 +1,6 @@
 ﻿<script setup lang="ts">
 import type { NoAlojado, PeriodoRegistro, PreasignacionLeer, ProcesoLeer, RestriccionLeer } from '@/types/alojamiento'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   AlertCircleIcon,
@@ -54,6 +54,9 @@ const error = ref('')
 const pasoActivo = ref('configurar')
 const descartarAbierto = ref(false)
 const descartando = ref(false)
+
+const pasosVisitados = reactive(new Set<string>())
+watch(pasoActivo, (id) => { pasosVisitados.add(id) }, { flush: 'sync' })
 
 const procesoId = computed(() => Number(route.params.procesoId))
 
@@ -133,6 +136,7 @@ async function cargar() {
     } else if (pr.estado === 'CONFIRMADO') {
       pasoActivo.value = 'confirmar'
     }
+    pasosVisitados.add(pasoActivo.value)
   } catch (caught) {
     proceso.value = null
     error.value = caught instanceof Error ? caught.message : 'No se pudo cargar el proceso.'
@@ -181,7 +185,16 @@ function irAProceso(id: number) {
 }
 
 onMounted(cargar)
-watch(procesoId, cargar)
+
+let cargarProcesoTimer: ReturnType<typeof setTimeout> | undefined
+
+function cargarProcesoDebounced() {
+  clearTimeout(cargarProcesoTimer)
+  cargarProcesoTimer = setTimeout(() => void cargar(), 300)
+}
+
+watch(procesoId, cargarProcesoDebounced)
+onUnmounted(() => clearTimeout(cargarProcesoTimer))
 </script>
 
 <template>
@@ -254,75 +267,84 @@ watch(procesoId, cargar)
         @ir-paso="irAPaso"
       />
 
-      <Card v-if="pasoActivo === 'configurar'">
-        <CardHeader class="pb-3">
-          <CardTitle>1. Reglas y ubicación</CardTitle>
-          <CardDescription>
-            Define qué cuartos se reservan para cada grupo de estudiantes y si las reglas son obligatorias o flexibles.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ConfigurarProcesoTab
-            :proceso="proceso"
-            :restricciones="restricciones"
-            @actualizado="recargarTodo"
-            @proceso-cambiado="irAProceso"
-          />
-        </CardContent>
-      </Card>
+      <template v-if="pasosVisitados.has('configurar')">
+        <Card v-show="pasoActivo === 'configurar'">
+          <CardHeader class="pb-3">
+            <CardTitle>1. Reglas y ubicación</CardTitle>
+            <CardDescription>
+              Define qué cuartos se reservan para cada grupo de estudiantes y si las reglas son obligatorias o flexibles.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ConfigurarProcesoTab
+              :proceso="proceso"
+              :restricciones="restricciones"
+              @actualizado="recargarTodo"
+              @proceso-cambiado="irAProceso"
+              @ir-motor="irAPaso('ejecutar')"
+            />
+          </CardContent>
+        </Card>
+      </template>
 
-      <Card v-else-if="pasoActivo === 'ejecutar'">
-        <CardHeader class="pb-3">
-          <CardTitle>2. Motor y ejecución</CardTitle>
-          <CardDescription>
-            Elige el algoritmo de asignación y calcula las preasignaciones del proceso.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <EjecutarProcesoTab
-            :proceso="proceso"
-            :restricciones="restricciones"
-            @actualizado="recargarTodo"
-            @ir-revisar="irAPaso('revisar')"
-          />
-        </CardContent>
-      </Card>
+      <template v-if="pasosVisitados.has('ejecutar')">
+        <Card v-show="pasoActivo === 'ejecutar'">
+          <CardHeader class="pb-3">
+            <CardTitle>2. Motor y ejecución</CardTitle>
+            <CardDescription>
+              Ejecuta el motor para calcular las preasignaciones del proceso.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <EjecutarProcesoTab
+              :proceso="proceso"
+              :restricciones="restricciones"
+              @actualizado="recargarTodo"
+              @ir-revisar="irAPaso('revisar')"
+            />
+          </CardContent>
+        </Card>
+      </template>
 
-      <Card v-else-if="pasoActivo === 'revisar'">
-        <CardHeader class="pb-3">
-          <CardTitle>3. Revisar resultados</CardTitle>
-          <CardDescription>
-            Revisa las preasignaciones, ajusta cuartos y asigna manualmente a los estudiantes pendientes.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <RevisarProcesoTab
-            :proceso="proceso"
-            :preasignaciones="preasignaciones"
-            :no-alojados="noAlojados"
-            @actualizado="recargarTodo"
-          />
-        </CardContent>
-      </Card>
+      <template v-if="pasosVisitados.has('revisar')">
+        <Card v-show="pasoActivo === 'revisar'">
+          <CardHeader class="pb-3">
+            <CardTitle>3. Revisar resultados</CardTitle>
+            <CardDescription>
+              Revisa las preasignaciones, ajusta cuartos y asigna manualmente a los estudiantes pendientes.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <RevisarProcesoTab
+              :proceso="proceso"
+              :preasignaciones="preasignaciones"
+              :no-alojados="noAlojados"
+              @actualizado="recargarTodo"
+            />
+          </CardContent>
+        </Card>
+      </template>
 
-      <Card v-else-if="pasoActivo === 'confirmar'">
-        <CardHeader class="pb-3">
-          <CardTitle>4. Confirmar reservas</CardTitle>
-          <CardDescription>
-            Confirma las preasignaciones como reservas definitivas del proceso.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ConfirmarProcesoTab
-            :proceso="proceso"
-            :preasignaciones="preasignaciones"
-            :no-alojados="noAlojados"
-            @actualizado="recargarTodo"
-            @confirmado="recargarTodo"
-            @descartado="volver"
-          />
-        </CardContent>
-      </Card>
+      <template v-if="pasosVisitados.has('confirmar')">
+        <Card v-show="pasoActivo === 'confirmar'">
+          <CardHeader class="pb-3">
+            <CardTitle>4. Confirmar reservas</CardTitle>
+            <CardDescription>
+              Confirma las preasignaciones como reservas definitivas del proceso.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ConfirmarProcesoTab
+              :proceso="proceso"
+              :preasignaciones="preasignaciones"
+              :no-alojados="noAlojados"
+              @actualizado="recargarTodo"
+              @confirmado="recargarTodo"
+              @descartado="volver"
+            />
+          </CardContent>
+        </Card>
+      </template>
     </div>
 
     <ConfirmDialog
