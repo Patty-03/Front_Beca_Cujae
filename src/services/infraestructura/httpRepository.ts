@@ -119,6 +119,33 @@ const estadoSinClasificar: EstadoConstructivo = {
   habitable: true,
 }
 
+interface AlojamientoVigenteBack {
+  cuarto_id?: number | null
+  estado?: string
+}
+
+function porcentaje(ocupados: number, capacidad: number): number {
+  return capacidad > 0 ? Math.round((ocupados / capacidad) * 100) : 0
+}
+
+async function cargarOcupacionPorCuarto(): Promise<Map<number, number>> {
+  const ocupacion = new Map<number, number>()
+  try {
+    const filas = await solicitarApiLista<AlojamientoVigenteBack>(
+      '/alojamientos/estudiantes?estado=VIGENTE',
+    )
+    for (const fila of filas) {
+      if (fila.estado !== 'VIGENTE') continue
+      const cuartoId = Number(fila.cuarto_id)
+      if (!Number.isFinite(cuartoId) || cuartoId <= 0) continue
+      ocupacion.set(cuartoId, (ocupacion.get(cuartoId) ?? 0) + 1)
+    }
+  } catch {
+    // Si no hay permiso o falla la consulta, el panel sigue funcionando sin ocupación.
+  }
+  return ocupacion
+}
+
 function aEstadoConstructivo(back: unknown): EstadoConstructivo {
   const c = toCamelObject(back as Record<string, unknown>) as unknown as EstadoConstructivoBack
   return {
@@ -128,7 +155,11 @@ function aEstadoConstructivo(back: unknown): EstadoConstructivo {
   }
 }
 
-function aCuartoResumen(back: unknown, estados: EstadoConstructivo[] = []): CuartoResumen {
+function aCuartoResumen(
+  back: unknown,
+  estados: EstadoConstructivo[] = [],
+  ocupacionPorCuarto: Map<number, number> = new Map(),
+): CuartoResumen {
   const c = toCamelObject(back as Record<string, unknown>) as unknown as CuartoBack
   const estado = c.estadoConstructivo
     ? {
@@ -137,16 +168,18 @@ function aCuartoResumen(back: unknown, estados: EstadoConstructivo[] = []): Cuar
         habitable: c.estadoConstructivo.habitable,
       }
     : (estados[0] ?? estadoSinClasificar)
+  const capacidadMaxima = c.capacidadMaxima ?? 0
+  const ocupados = ocupacionPorCuarto.get(c.id) ?? 0
 
   return {
     id: c.id,
     nombre: c.nombre,
-    capacidadMaxima: c.capacidadMaxima ?? 0,
+    capacidadMaxima,
     escaleraId: c.escalera?.id ?? 0,
     estado,
-    ocupados: 0,
-    ocupacionPct: 0,
-    tieneAlojamientos: false,
+    ocupados,
+    ocupacionPct: porcentaje(ocupados, capacidadMaxima),
+    tieneAlojamientos: ocupados > 0,
   }
 }
 
@@ -157,6 +190,7 @@ function aEdificioResumen(
 ): EdificioResumen {
   const estado = calcularEstadoEdificio(cuartos, estados, 100, 75)
   const capacidad = cuartos.reduce((total, cuarto) => total + cuarto.capacidadMaxima, 0)
+  const ocupados = cuartos.reduce((total, cuarto) => total + cuarto.ocupados, 0)
 
   return {
     id: arbol.id,
@@ -168,8 +202,8 @@ function aEdificioResumen(
     escaleras: arbol.escaleras.length,
     cuartos: cuartos.length,
     capacidad,
-    ocupados: 0,
-    ocupacionPct: 0,
+    ocupados,
+    ocupacionPct: porcentaje(ocupados, capacidad),
   }
 }
 
@@ -182,13 +216,14 @@ function aEdificioDetalle(
   const escalerasDetalle: EscaleraResumen[] = arbol.escaleras.map((escalera) => {
     const propios = cuartos.filter((cuarto) => cuarto.escaleraId === escalera.id)
     const capacidad = propios.reduce((total, cuarto) => total + cuarto.capacidadMaxima, 0)
+    const ocupados = propios.reduce((total, cuarto) => total + cuarto.ocupados, 0)
     return {
       id: escalera.id,
       nombre: escalera.nombre,
       cuartos: propios.length,
       capacidad,
-      ocupados: 0,
-      ocupacionPct: 0,
+      ocupados,
+      ocupacionPct: porcentaje(ocupados, capacidad),
     }
   })
 
@@ -205,20 +240,23 @@ async function cargarInfraestructura(): Promise<{
   edificios: EdificioResumen[]
   cuartos: CuartoResumen[]
 }> {
-  const [arbol, estadosBack, cuartosBack] = await Promise.all([
+  const [arbol, estadosBack, cuartosBack, ocupacionPorCuarto] = await Promise.all([
     solicitarApi<EdificioArbol[]>('/estructura/arbol'),
     solicitarApi<EstadoConstructivoBack[]>('/estados-constructivos'),
     solicitarApiLista<Record<string, unknown>>('/cuartos?activo=true'),
+    cargarOcupacionPorCuarto(),
   ])
 
   const estados = estadosBack.map((estado) => aEstadoConstructivo(estado))
-  const cuartos = cuartosBack.map((cuarto) => aCuartoResumen(cuarto, estados))
+  const cuartos = cuartosBack.map((cuarto) =>
+    aCuartoResumen(cuarto, estados, ocupacionPorCuarto),
+  )
   const cuartosPorEdificio = new Map<number, CuartoResumen[]>()
 
   for (const back of cuartosBack) {
     const c = toCamelObject(back as Record<string, unknown>) as unknown as CuartoBack
     const edificioId = Number(c.edificio?.id ?? 0)
-    const cuarto = aCuartoResumen(back, estados)
+    const cuarto = aCuartoResumen(back, estados, ocupacionPorCuarto)
     const actuales = cuartosPorEdificio.get(edificioId) ?? []
     actuales.push(cuarto)
     cuartosPorEdificio.set(edificioId, actuales)
@@ -269,6 +307,7 @@ export class HttpInfraestructuraRepository implements InfraestructuraRepository 
   async obtenerResumen(): Promise<InfraestructuraResumen> {
     const { estados, edificios, cuartos } = await cargarInfraestructura()
     const capacidadTotal = cuartos.reduce((total, cuarto) => total + cuarto.capacidadMaxima, 0)
+    const ocupados = cuartos.reduce((total, cuarto) => total + cuarto.ocupados, 0)
     const distribucion = new Map<number, DistribucionEstado>()
 
     for (const cuarto of cuartos) {
@@ -292,8 +331,8 @@ export class HttpInfraestructuraRepository implements InfraestructuraRepository 
       totalEscaleras: edificios.reduce((total, edificio) => total + edificio.escaleras, 0),
       totalCuartos: cuartos.length,
       capacidadTotal,
-      ocupados: 0,
-      ocupacionPct: 0,
+      ocupados,
+      ocupacionPct: porcentaje(ocupados, capacidadTotal),
       estados: estadosConCuartos,
       edificios,
       eventos: [],
@@ -366,10 +405,11 @@ export class HttpInfraestructuraRepository implements InfraestructuraRepository 
   }
 
   async obtenerEdificio(id: number): Promise<EdificioDetalle> {
-    const [arbol, estadosBack, cuartosBack] = await Promise.all([
+    const [arbol, estadosBack, cuartosBack, ocupacionPorCuarto] = await Promise.all([
       solicitarApi<EdificioArbol[]>('/estructura/arbol'),
       solicitarApi<EstadoConstructivoBack[]>('/estados-constructivos'),
       solicitarApiLista<Record<string, unknown>>(`/cuartos?edificio_id=${id}&activo=true`),
+      cargarOcupacionPorCuarto(),
     ])
 
     const encontrado = arbol.find((edificio) => edificio.id === id)
@@ -378,7 +418,9 @@ export class HttpInfraestructuraRepository implements InfraestructuraRepository 
     }
 
     const estados = estadosBack.map((estado) => aEstadoConstructivo(estado))
-    const cuartos = cuartosBack.map((cuarto) => aCuartoResumen(cuarto, estados))
+    const cuartos = cuartosBack.map((cuarto) =>
+      aCuartoResumen(cuarto, estados, ocupacionPorCuarto),
+    )
     return aEdificioDetalle(encontrado, estados, cuartos)
   }
 

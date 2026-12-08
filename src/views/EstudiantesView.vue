@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { EdificioResumen } from '@/types/infraestructura'
 import type { EstudianteResumen } from '@/types/estudiante'
-import { computed, onErrorCaptured, onMounted, ref } from 'vue'
+import { computed, onErrorCaptured, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   BedDoubleIcon,
@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import ConfirmDialog from '@/components/infraestructura/ConfirmDialog.vue'
+import PaginacionLista from '@/components/alojamiento/PaginacionLista.vue'
 import AsignarCuartoDialog from '@/components/estudiantes/AsignarCuartoDialog.vue'
 import EstudianteDetalleDialog from '@/components/estudiantes/EstudianteDetalleDialog.vue'
 import EstudianteTable from '@/components/estudiantes/EstudianteTable.vue'
@@ -113,6 +114,29 @@ const filtrados = computed(() => {
     }
     return true
   })
+})
+
+const TAMANO_PAGINA = 25
+const pagina = ref(1)
+
+const totalPaginas = computed(() =>
+  Math.max(1, Math.ceil(filtrados.value.length / TAMANO_PAGINA)),
+)
+
+const paginados = computed(() => {
+  const inicio = (pagina.value - 1) * TAMANO_PAGINA
+  return filtrados.value.slice(inicio, inicio + TAMANO_PAGINA)
+})
+
+watch(
+  [busqueda, carreraFiltro, provinciaFiltro, edificioFiltro, tipoFiltro, estadoFiltro],
+  () => {
+    pagina.value = 1
+  },
+)
+
+watch(totalPaginas, (total) => {
+  if (pagina.value > total) pagina.value = total
 })
 
 const hayFiltros = computed(
@@ -434,16 +458,23 @@ onErrorCaptured((err, _, info) => {
           <Button variant="outline" @click="limpiarFiltros">Limpiar filtros</Button>
         </div>
 
-        <EstudianteTable
-          v-else
-          :estudiantes="filtrados"
-          :puede-asignar="puedeEscribir"
-          @ver="verEstudiante"
-          @asignar="abrirAsignacion"
-          @editar="abrirEditar"
-          @eliminar="solicitarEliminar"
-          @ver-expediente="abrirExpediente"
-        />
+        <div v-else>
+          <EstudianteTable
+            :estudiantes="paginados"
+            :puede-asignar="puedeEscribir"
+            @ver="verEstudiante"
+            @asignar="abrirAsignacion"
+            @editar="abrirEditar"
+            @eliminar="solicitarEliminar"
+            @ver-expediente="abrirExpediente"
+          />
+          <PaginacionLista
+            v-model:pagina="pagina"
+            :total="filtrados.length"
+            :tamano="TAMANO_PAGINA"
+            class="mt-3"
+          />
+        </div>
       </CardContent>
     </Card>
 
