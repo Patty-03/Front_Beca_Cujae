@@ -42,6 +42,7 @@ import {
 } from '@/components/ui/select'
 import ConfirmDialog from '@/components/infraestructura/ConfirmDialog.vue'
 import EditorConjuntoRegla from '@/components/reglas/EditorConjuntoRegla.vue'
+import PaginacionLista from '@/components/alojamiento/PaginacionLista.vue'
 import SelectorCuartosDialog from '@/components/alojamiento/SelectorCuartosDialog.vue'
 import {
   agregarRestricciones,
@@ -83,6 +84,22 @@ const agregandoRestriccion = ref(false)
 const restriccionAQuitar = ref<RestriccionLeer | null>(null)
 const quitando = ref(false)
 const selectorCuartosAbierto = ref(false)
+
+const TAMANO_PAGINA_RESTRICCIONES = 5
+const paginaRestricciones = ref(1)
+
+const restriccionesPagina = computed(() => {
+  const inicio = (paginaRestricciones.value - 1) * TAMANO_PAGINA_RESTRICCIONES
+  return props.restricciones.slice(inicio, inicio + TAMANO_PAGINA_RESTRICCIONES)
+})
+
+watch(
+  () => props.restricciones.length,
+  (total) => {
+    const maxPaginas = Math.max(1, Math.ceil(total / TAMANO_PAGINA_RESTRICCIONES))
+    if (paginaRestricciones.value > maxPaginas) paginaRestricciones.value = maxPaginas
+  },
+)
 
 const soloLectura = computed(() => esSoloLecturaProceso(props.proceso.estado))
 
@@ -277,7 +294,7 @@ onUnmounted(() => clearTimeout(cargarTimer))
 
             <div class="flex flex-col gap-2">
               <div
-                v-for="r in restricciones"
+                v-for="r in restriccionesPagina"
                 :key="r.id"
                 class="flex items-start justify-between gap-3 rounded border border-border bg-card p-3"
               >
@@ -313,6 +330,12 @@ onUnmounted(() => clearTimeout(cargarTimer))
               <div v-if="restricciones.length === 0" class="text-muted-foreground py-6 text-center text-sm">
                 Sin reglas de ubicación configuradas.
               </div>
+
+              <PaginacionLista
+                v-model:pagina="paginaRestricciones"
+                :total="restricciones.length"
+                :tamano="TAMANO_PAGINA_RESTRICCIONES"
+              />
             </div>
 
             <div class="flex items-start gap-2 rounded border border-border bg-muted p-3" v-once>

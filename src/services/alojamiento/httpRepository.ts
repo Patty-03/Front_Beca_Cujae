@@ -22,6 +22,13 @@ import type { AlojamientoRepository } from './contracts'
 
 const API = '/api/v1'
 const EJECUCION_TIMEOUT_MS = 180000
+const EJECUCION_MARGEN_MS = 60000
+const EJECUCION_TIEMPO_DEFECTO_S = 20
+
+function timeoutEjecucion(tiempoMaximoSeg?: number): number {
+  const segundos = tiempoMaximoSeg ?? EJECUCION_TIEMPO_DEFECTO_S
+  return Math.max(EJECUCION_TIMEOUT_MS, Math.ceil(segundos * 1000) + EJECUCION_MARGEN_MS)
+}
 
 class ErrorHttp extends Error {
   readonly status: number
@@ -122,7 +129,7 @@ export class HttpAlojamientoRepository implements AlojamientoRepository {
       await solicitarApi<unknown>(`/procesos-alojamiento/${procesoId}/ejecutar`, {
         method: 'POST',
         body: input ? aCuerpo(input) : undefined,
-        timeoutMs: EJECUCION_TIMEOUT_MS,
+        timeoutMs: timeoutEjecucion(input?.tiempoMaximo),
       }),
     )
   }

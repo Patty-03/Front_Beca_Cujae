@@ -49,6 +49,7 @@ import type { Permission, Role } from '@/types/auth'
 import { ETIQUETAS_ROL, esSoloEstudiante } from '@/lib/auth'
 import { getInitials } from '@/lib/format'
 import { useAuthStore } from '@/stores/auth'
+import { useNombreUsuario } from '@/composables/useNombreUsuario'
 
 interface NavItem {
   label: string
@@ -68,6 +69,7 @@ interface NavGroup {
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const { nombreVisible } = useNombreUsuario()
 const { isMobile, setOpenMobile } = useSidebar()
 
 const navigation: NavGroup[] = [
@@ -208,7 +210,7 @@ const gruposVisibles = computed(() => {
     .filter((group) => group.items.length > 0)
 })
 
-const initials = computed(() => getInitials(auth.user?.name ?? 'Usuario'))
+const initials = computed(() => getInitials(nombreVisible.value || 'Usuario'))
 const rolPrincipal = computed(() => auth.user?.roles[0])
 const rolEtiqueta = computed(() =>
   rolPrincipal.value ? ETIQUETAS_ROL[rolPrincipal.value] : 'Sin rol asignado',
@@ -319,7 +321,7 @@ async function handleLogout() {
                   <AvatarFallback class="text-xs">{{ initials }}</AvatarFallback>
                 </Avatar>
                 <div class="grid flex-1 text-left text-sm leading-tight">
-                  <span class="truncate font-semibold">{{ auth.user?.name }}</span>
+                  <span class="truncate font-semibold">{{ nombreVisible }}</span>
                   <span class="text-muted-foreground truncate text-xs">
                     {{ auth.user?.email || rolEtiqueta }}
                   </span>
@@ -329,7 +331,7 @@ async function handleLogout() {
             </DropdownMenuTrigger>
             <DropdownMenuContent side="right" align="end" :side-offset="8" class="w-56">
               <DropdownMenuLabel>
-                <p class="text-sm font-medium">{{ auth.user?.name }}</p>
+                <p class="text-sm font-medium">{{ nombreVisible }}</p>
                 <p class="text-muted-foreground text-xs font-normal">{{ rolEtiqueta }}</p>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />

@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from 'vue'
 import { esSoloEstudiante } from '@/lib/auth'
 import { Building2Icon } from '@lucide/vue'
 import { useAuthStore } from '@/stores/auth'
+import { useNombreUsuario } from '@/composables/useNombreUsuario'
 import BannerAvisos from '@/components/app/BannerAvisos.vue'
 import AtajosGrid from '@/components/app/AtajosGrid.vue'
 import { obtenerAvisos } from '@/services/estudiante-view'
@@ -20,7 +21,7 @@ interface Modulo {
 
 const auth = useAuthStore()
 
-const nombreUsuario = computed(() => auth.user?.name ?? 'estudiante')
+const { nombreVisible: nombreUsuario } = useNombreUsuario()
 const esEstudiante = computed(() => esSoloEstudiante(auth.user?.roles ?? []))
 
 const modulos = computed<Modulo[]>(() =>
