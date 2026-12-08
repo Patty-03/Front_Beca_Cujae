@@ -1,7 +1,9 @@
 import type {
   BloquearInput,
   ConfirmarInput,
+  CursoCrearInput,
   EjecutarInput,
+  PeriodoRegistroCrearInput,
   PreasignacionActualizarInput,
   PreasignacionCrearInput,
   ProcesoCrearInput,
@@ -48,3 +50,7 @@ export const descartarProceso = (procesoId: number) => repositorio.descartarProc
 export const confirmarProceso = (procesoId: number, input?: ConfirmarInput) =>
   repositorio.confirmarProceso(procesoId, input)
 export const listarPeriodosRegistro = () => repositorio.listarPeriodosRegistro()
+export const listarCursos = () => repositorio.listarCursos()
+export const crearCurso = (input: CursoCrearInput) => repositorio.crearCurso(input)
+export const crearPeriodoRegistro = (input: PeriodoRegistroCrearInput) =>
+  repositorio.crearPeriodoRegistro(input)

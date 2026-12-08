@@ -1,9 +1,12 @@
 import type {
   BloquearInput,
   ConfirmarInput,
+  Curso,
+  CursoCrearInput,
   EjecutarInput,
   NoAlojado,
   PeriodoRegistro,
+  PeriodoRegistroCrearInput,
   PreasignacionActualizarInput,
   PreasignacionCrearInput,
   PreasignacionLeer,
@@ -51,6 +54,15 @@ const ESTUDIANTES = [
 const PERIODOS: PeriodoRegistro[] = [
   { id: 1, inicio: '2026-08-01', fin: '2026-09-15' },
   { id: 2, inicio: '2027-01-10', fin: '2027-02-20' },
+]
+
+const CURSOS: Curso[] = [
+  {
+    id: 1,
+    nombre: '2026-2027',
+    fechaInicio: '2026-09-01',
+    fechaFin: '2027-07-31',
+  },
 ]
 
 const procesos: ProcesoLeer[] = [
@@ -400,6 +412,36 @@ export async function listarPeriodosRegistro(): Promise<PeriodoRegistro[]> {
   return clonar(PERIODOS)
 }
 
+export async function listarCursos(): Promise<Curso[]> {
+  await delay(80)
+  return clonar(CURSOS)
+}
+
+export async function crearCurso(input: CursoCrearInput): Promise<Curso> {
+  await delay()
+  const curso: Curso = {
+    id: CURSOS.reduce((maximo, actual) => Math.max(maximo, actual.id), 0) + 1,
+    nombre: input.nombre,
+    fechaInicio: input.fechaInicio,
+    fechaFin: input.fechaFin,
+  }
+  CURSOS.push(curso)
+  return clonar(curso)
+}
+
+export async function crearPeriodoRegistro(
+  input: PeriodoRegistroCrearInput,
+): Promise<PeriodoRegistro> {
+  await delay()
+  const periodo: PeriodoRegistro = {
+    id: PERIODOS.reduce((maximo, actual) => Math.max(maximo, actual.id), 0) + 1,
+    inicio: input.inicio,
+    fin: input.fin,
+  }
+  PERIODOS.push(periodo)
+  return clonar(periodo)
+}
+
 export const demoAlojamientoRepository: AlojamientoRepository = {
   listarProcesos,
   obtenerProceso,
@@ -417,6 +459,9 @@ export const demoAlojamientoRepository: AlojamientoRepository = {
   descartarProceso,
   confirmarProceso,
   listarPeriodosRegistro,
+  listarCursos,
+  crearCurso,
+  crearPeriodoRegistro,
 }
 
 export async function agregarPreasignacion(

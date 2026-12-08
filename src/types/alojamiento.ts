@@ -132,3 +132,22 @@ export interface PeriodoRegistro {
   inicio: string
   fin: string
 }
+
+export interface Curso {
+  id: number
+  nombre: string
+  fechaInicio: string
+  fechaFin: string
+}
+
+export interface CursoCrearInput {
+  nombre: string
+  fechaInicio: string
+  fechaFin: string
+}
+
+export interface PeriodoRegistroCrearInput {
+  cursoId: number
+  inicio: string
+  fin: string
+}

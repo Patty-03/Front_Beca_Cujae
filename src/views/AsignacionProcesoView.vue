@@ -8,6 +8,7 @@ import {
   ClipboardListIcon,
   LoaderCircleIcon,
   PlayIcon,
+  PlusIcon,
   RefreshCwIcon,
   SettingsIcon,
   ShieldCheckIcon,
@@ -19,6 +20,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import ConfirmDialog from '@/components/infraestructura/ConfirmDialog.vue'
 import NavegacionPasos, { type PasoNavegacion } from '@/components/alojamiento/NavegacionPasos.vue'
+import PeriodoRegistroDialog from '@/components/alojamiento/PeriodoRegistroDialog.vue'
 import ConfigurarProcesoTab from '@/components/alojamiento/ConfigurarProcesoTab.vue'
 import EjecutarProcesoTab from '@/components/alojamiento/EjecutarProcesoTab.vue'
 import RevisarProcesoTab from '@/components/alojamiento/RevisarProcesoTab.vue'
@@ -54,6 +56,7 @@ const error = ref('')
 const pasoActivo = ref('configurar')
 const descartarAbierto = ref(false)
 const descartando = ref(false)
+const periodoDialogAbierto = ref(false)
 
 const pasosVisitados = reactive(new Set<string>())
 watch(pasoActivo, (id) => { pasosVisitados.add(id) }, { flush: 'sync' })
@@ -154,6 +157,14 @@ async function recargarProceso() {
   }
 }
 
+async function recargarPeriodos() {
+  try {
+    periodos.value = await listarPeriodosRegistro()
+  } catch {
+    /* mantener la lista actual */
+  }
+}
+
 async function recargarTodo() {
   await recargarProceso()
   await cargarAuxiliares()
@@ -228,6 +239,10 @@ onUnmounted(() => clearTimeout(cargarProcesoTimer))
         </div>
 
         <div v-if="proceso" class="flex flex-wrap gap-2">
+          <Button variant="outline" @click="periodoDialogAbierto = true">
+            <PlusIcon />
+            Agregar período
+          </Button>
           <Button variant="outline" :disabled="cargando" @click="cargar">
             <RefreshCwIcon :class="{ 'animate-spin': cargando }" />
             Refrescar
@@ -356,5 +371,7 @@ onUnmounted(() => clearTimeout(cargarProcesoTimer))
       @update:open="(v) => { if (!v) descartarAbierto = false }"
       @confirmar="confirmarDescartar"
     />
+
+    <PeriodoRegistroDialog v-model:open="periodoDialogAbierto" @guardado="recargarPeriodos" />
   </div>
 </template>

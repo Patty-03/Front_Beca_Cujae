@@ -1,4 +1,5 @@
 ﻿import type { PeriodoRegistro, ProcesoLeer } from '@/types/alojamiento'
+import { formatDate } from '@/lib/format'
 
 export type VarianteBadge = 'default' | 'secondary' | 'destructive' | 'outline'
 
@@ -51,5 +52,5 @@ export function esSoloLecturaProceso(estado: string): boolean {
 
 export function etiquetaPeriodoRegistro(periodos: PeriodoRegistro[], id: number): string {
   const p = periodos.find((x) => x.id === id)
-  return p ? `${p.inicio} – ${p.fin}` : `#${id}`
+  return p ? `${formatDate(p.inicio)} – ${formatDate(p.fin)}` : `#${id}`
 }

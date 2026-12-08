@@ -1,9 +1,12 @@
 ﻿import type {
   BloquearInput,
   ConfirmarInput,
+  Curso,
+  CursoCrearInput,
   EjecutarInput,
   NoAlojado,
   PeriodoRegistro,
+  PeriodoRegistroCrearInput,
   PreasignacionActualizarInput,
   PreasignacionCrearInput,
   PreasignacionLeer,
@@ -212,5 +215,27 @@ export class HttpAlojamientoRepository implements AlojamientoRepository {
 
   async listarPeriodosRegistro(): Promise<PeriodoRegistro[]> {
     return aCamel<PeriodoRegistro[]>(await solicitarApi<unknown>('/periodos-registro'))
+  }
+
+  async listarCursos(): Promise<Curso[]> {
+    return aCamel<Curso[]>(await solicitarApi<unknown>('/cursos'))
+  }
+
+  async crearCurso(input: CursoCrearInput): Promise<Curso> {
+    return aCamel<Curso>(
+      await solicitarApi<unknown>('/cursos', {
+        method: 'POST',
+        body: aCuerpo(input),
+      }),
+    )
+  }
+
+  async crearPeriodoRegistro(input: PeriodoRegistroCrearInput): Promise<PeriodoRegistro> {
+    return aCamel<PeriodoRegistro>(
+      await solicitarApi<unknown>('/periodos-registro', {
+        method: 'POST',
+        body: aCuerpo(input),
+      }),
+    )
   }
 }

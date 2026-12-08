@@ -1,9 +1,12 @@
 import type {
   BloquearInput,
   ConfirmarInput,
+  Curso,
+  CursoCrearInput,
   EjecutarInput,
   NoAlojado,
   PeriodoRegistro,
+  PeriodoRegistroCrearInput,
   PreasignacionActualizarInput,
   PreasignacionCrearInput,
   PreasignacionLeer,
@@ -52,4 +55,7 @@ export interface AlojamientoRepository {
     input?: ConfirmarInput,
   ): Promise<ResultadoConfirmacion>
   listarPeriodosRegistro(): Promise<PeriodoRegistro[]>
+  listarCursos(): Promise<Curso[]>
+  crearCurso(input: CursoCrearInput): Promise<Curso>
+  crearPeriodoRegistro(input: PeriodoRegistroCrearInput): Promise<PeriodoRegistro>
 }

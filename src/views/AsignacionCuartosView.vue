@@ -44,12 +44,13 @@ import {
 import ConfirmDialog from '@/components/infraestructura/ConfirmDialog.vue'
 import KpiCard from '@/components/infraestructura/KpiCard.vue'
 import NuevoProcesoDialog from '@/components/alojamiento/NuevoProcesoDialog.vue'
+import PeriodoRegistroDialog from '@/components/alojamiento/PeriodoRegistroDialog.vue'
 import {
   descartarProceso,
   listarPeriodosRegistro,
   listarProcesos,
 } from '@/services/alojamiento'
-import { formatDate, formatNumber } from '@/lib/format'
+import { formatNumber } from '@/lib/format'
 import {
   etiquetaEstadoProceso,
   etiquetaPeriodoRegistro,
@@ -69,6 +70,7 @@ const busqueda = ref('')
 const estadoFiltro = ref('todos')
 
 const dialogNuevoAbierto = ref(false)
+const periodoDialogAbierto = ref(false)
 const procesoADescartar = ref<ProcesoLeer | null>(null)
 const descartando = ref(false)
 
@@ -151,6 +153,10 @@ onMounted(cargar)
         <Button variant="outline" :disabled="cargando" @click="cargar">
           <RefreshCwIcon :class="{ 'animate-spin': cargando }" />
           Refrescar
+        </Button>
+        <Button variant="outline" @click="periodoDialogAbierto = true">
+          <PlusIcon />
+          Agregar período
         </Button>
         <Button @click="dialogNuevoAbierto = true">
           <PlusIcon />
@@ -281,6 +287,8 @@ onMounted(cargar)
     </Card>
 
     <NuevoProcesoDialog v-model:open="dialogNuevoAbierto" @creado="alCrear" />
+
+    <PeriodoRegistroDialog v-model:open="periodoDialogAbierto" @guardado="cargar" />
 
     <ConfirmDialog
       :open="procesoADescartar !== null"
