@@ -1,13 +1,6 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
-import {
-  ArrowRightIcon,
-  CheckIcon,
-  CheckCircle2Icon,
-  ClipboardListIcon,
-  PlayIcon,
-  SettingsIcon,
-} from '@lucide/vue'
+import { ArrowRightIcon, CheckIcon } from '@lucide/vue'
 
 export interface PasoNavegacion {
   id: string
@@ -18,10 +11,14 @@ export interface PasoNavegacion {
   completado?: boolean
 }
 
-const props = defineProps<{
-  pasos: PasoNavegacion[]
-  pasoActivo: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    pasos: PasoNavegacion[]
+    pasoActivo: string
+    ariaLabel?: string
+  }>(),
+  { ariaLabel: 'Pasos del proceso de asignación' },
+)
 
 const emit = defineEmits<{
   'ir-paso': [id: string]
@@ -37,7 +34,7 @@ function seleccionar(paso: PasoNavegacion) {
 <template>
   <nav
     class="grid grid-cols-2 gap-2 rounded-lg border border-border bg-muted p-1.5 md:grid-cols-4"
-    aria-label="Pasos del proceso de asignación"
+    :aria-label="props.ariaLabel"
   >
     <button
       v-for="paso in props.pasos"

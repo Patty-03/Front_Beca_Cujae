@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { PeriodoLeer, PlanLeer } from '@/types/planificacion'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   AlertCircleIcon,
@@ -25,7 +25,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import NavegacionPasos, { type PasoNavegacion } from '@/components/alojamiento/NavegacionPasos.vue'
 import PlanificarTab from '@/components/planificacion/PlanificarTab.vue'
 import GenerarTab from '@/components/planificacion/GenerarTab.vue'
 import RevisarTab from '@/components/planificacion/RevisarTab.vue'
@@ -50,11 +50,54 @@ const periodo = ref<PeriodoLeer | null>(null)
 const planes = ref<PlanLeer[]>([])
 const cargando = ref(true)
 const error = ref('')
-const tabActiva = ref('planificar')
+const pasoActivo = ref('planificar')
 const publicarAbierto = ref(false)
 const publicando = ref(false)
 
+const pasosVisitados = reactive(new Set<string>())
+watch(pasoActivo, (id) => pasosVisitados.add(id), { flush: 'sync' })
+
 const periodoId = computed(() => Number(route.params.periodoId))
+
+const pasos = computed<PasoNavegacion[]>(() => {
+  const estado = periodo.value?.estado ?? 'BORRADOR'
+  const publicado = estado === 'PUBLICADO' || estado === 'CERRADO'
+  const cerrado = estado === 'CERRADO'
+  return [
+    {
+      id: 'planificar',
+      titulo: 'Planificar',
+      subtitulo: 'Planes y reglas',
+      icono: ListChecksIcon,
+      completado: (periodo.value?.planes ?? 0) > 0,
+    },
+    {
+      id: 'generar',
+      titulo: 'Generar',
+      subtitulo: 'Ocurrencias y asignaciones',
+      icono: PlayIcon,
+      completado: (periodo.value?.ocurrencias ?? 0) > 0,
+    },
+    {
+      id: 'revisar',
+      titulo: 'Revisar y publicar',
+      subtitulo: 'Ajustes y publicación',
+      icono: CalendarDaysIcon,
+      completado: publicado,
+    },
+    {
+      id: 'seguimiento',
+      titulo: 'Seguimiento y cierre',
+      subtitulo: 'Cumplimiento',
+      icono: LockIcon,
+      completado: cerrado,
+    },
+  ]
+})
+
+function irAPaso(id: string) {
+  pasoActivo.value = id
+}
 
 async function cargar() {
   cargando.value = true
@@ -63,6 +106,14 @@ async function cargar() {
     const encontrado = await leerPeriodo(periodoId.value)
     periodo.value = encontrado
     planes.value = await listarPlanes(encontrado.id)
+    pasosVisitados.clear()
+    pasoActivo.value =
+      encontrado.estado === 'CERRADO'
+        ? 'seguimiento'
+        : encontrado.estado === 'PUBLICADO'
+          ? 'revisar'
+          : 'planificar'
+    pasosVisitados.add(pasoActivo.value)
   } catch (caught) {
     periodo.value = null
     error.value =
@@ -103,6 +154,7 @@ async function confirmarPublicar() {
     toast.success('Período publicado')
     publicarAbierto.value = false
     await recargarPeriodo()
+    irAPaso('revisar')
   } catch (caught) {
     toast.error('No se pudo publicar el período', {
       description: caught instanceof Error ? caught.message : undefined,
@@ -180,51 +232,47 @@ watch(periodoId, cargar)
       Cargando período…
     </div>
 
-    <Tabs v-else-if="periodo" v-model="tabActiva" class="space-y-4">
-      <TabsList class="w-full overflow-x-auto sm:w-fit">
-        <TabsTrigger value="planificar">
-          <ListChecksIcon />
-          Planificar
-        </TabsTrigger>
-        <TabsTrigger value="generar">
-          <PlayIcon />
-          Generar
-        </TabsTrigger>
-        <TabsTrigger value="revisar">
-          <CalendarDaysIcon />
-          Revisar y publicar
-        </TabsTrigger>
-        <TabsTrigger value="seguimiento">
-          <LockIcon />
-          Seguimiento y cierre
-        </TabsTrigger>
-      </TabsList>
+    <div v-else-if="periodo" class="space-y-5">
+      <NavegacionPasos
+        :pasos="pasos"
+        :paso-activo="pasoActivo"
+        aria-label="Pasos de la planificación de deberes"
+        @ir-paso="irAPaso"
+      />
 
-      <TabsContent value="planificar">
-        <PlanificarTab
-          :periodo="periodo"
-          @actualizado="alActualizarPlanificacion"
-          @ir-generar="tabActiva = 'generar'"
-        />
-      </TabsContent>
+      <template v-if="pasosVisitados.has('planificar')">
+        <div v-show="pasoActivo === 'planificar'">
+          <PlanificarTab
+            :periodo="periodo"
+            @actualizado="alActualizarPlanificacion"
+            @ir-generar="irAPaso('generar')"
+          />
+        </div>
+      </template>
 
-      <TabsContent value="generar">
-        <GenerarTab
-          :periodo="periodo"
-          :planes="planes"
-          @actualizado="alActualizarPlanificacion"
-          @ir-revisar="tabActiva = 'revisar'"
-        />
-      </TabsContent>
+      <template v-if="pasosVisitados.has('generar')">
+        <div v-show="pasoActivo === 'generar'">
+          <GenerarTab
+            :periodo="periodo"
+            :planes="planes"
+            @actualizado="alActualizarPlanificacion"
+            @ir-revisar="irAPaso('revisar')"
+          />
+        </div>
+      </template>
 
-      <TabsContent value="revisar">
-        <RevisarTab :periodo="periodo" @actualizado="recargarPeriodo" />
-      </TabsContent>
+      <template v-if="pasosVisitados.has('revisar')">
+        <div v-show="pasoActivo === 'revisar'">
+          <RevisarTab :periodo="periodo" @actualizado="recargarPeriodo" />
+        </div>
+      </template>
 
-      <TabsContent value="seguimiento">
-        <SeguimientoTab :periodo="periodo" @periodo-actualizado="recargarPeriodo" />
-      </TabsContent>
-    </Tabs>
+      <template v-if="pasosVisitados.has('seguimiento')">
+        <div v-show="pasoActivo === 'seguimiento'">
+          <SeguimientoTab :periodo="periodo" @periodo-actualizado="recargarPeriodo" />
+        </div>
+      </template>
+    </div>
 
     <Dialog
       :open="publicarAbierto"
