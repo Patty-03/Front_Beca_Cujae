@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type {
-  AlgoritmoGeneracion,
   GenerarInput,
   PeriodoLeer,
   PlanLeer,
@@ -29,13 +28,6 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import {
   Table,
   TableBody,
   TableCell,
@@ -52,11 +44,12 @@ import { toast } from 'vue-sonner'
 const props = defineProps<{ periodo: PeriodoLeer; planes: PlanLeer[] }>()
 const emit = defineEmits<{ actualizado: []; 'ir-revisar': [] }>()
 
+const ALGORITMO_EJECUCION = 'SECUENCIAL' as const
+const TIEMPO_MAXIMO_EJECUCION = 10
+
 const desde = ref('')
 const hasta = ref('')
 const seleccionados = ref<number[]>([])
-const algoritmo = ref<AlgoritmoGeneracion>('SECUENCIAL')
-const tiempoMaximo = ref('10')
 const metaPorMes = ref('2')
 const generando = ref(false)
 const resultado = ref<ResultadoGeneracion | null>(null)
@@ -72,19 +65,11 @@ const tiposPlan = computed(() => {
   })
 })
 
-const algoritmos: { value: AlgoritmoGeneracion; label: string }[] = [
-  { value: 'SECUENCIAL', label: 'Secuencial (rápido)' },
-  { value: 'CPSAT', label: 'CPSAT (óptimo)' },
-  { value: 'CPSAT_SECUENCIAL', label: 'CPSAT + secuencial' },
-]
-
 function reiniciar() {
   const rango = rangoPorDefecto(props.periodo)
   desde.value = rango.desde
   hasta.value = rango.hasta
   seleccionados.value = tiposPlan.value.map((plan) => plan.tipoDeberId)
-  algoritmo.value = 'SECUENCIAL'
-  tiempoMaximo.value = '10'
   metaPorMes.value = '2'
   resultado.value = null
   errorGeneracion.value = null
@@ -124,8 +109,8 @@ async function generar() {
   const input: GenerarInput = {
     desde: desde.value,
     hasta: hasta.value,
-    algoritmo: algoritmo.value,
-    tiempoMaximo: Number(tiempoMaximo.value || 10),
+    algoritmo: ALGORITMO_EJECUCION,
+    tiempoMaximo: TIEMPO_MAXIMO_EJECUCION,
     metaPorMes: metaPorMes.value === '' ? null : Number(metaPorMes.value),
   }
   const seleccionValida = seleccionados.value.filter((id) =>
@@ -195,7 +180,7 @@ async function generar() {
         <CardTitle>Parámetros de generación</CardTitle>
         <CardDescription>
           La generación es idempotente para las ocurrencias ya existentes: solo crea lo que
-          falta.
+          falta. El tiempo máximo de ejecución se gestiona en la petición al servidor.
         </CardDescription>
       </CardHeader>
       <CardContent class="space-y-4">
@@ -207,29 +192,6 @@ async function generar() {
           <div class="space-y-1.5">
             <Label for="generar-hasta">Hasta</Label>
             <Input id="generar-hasta" v-model="hasta" type="date" :disabled="cerrado" />
-          </div>
-          <div class="space-y-1.5">
-            <Label>Algoritmo</Label>
-            <Select v-model="algoritmo" :disabled="cerrado">
-              <SelectTrigger class="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem v-for="item in algoritmos" :key="item.value" :value="item.value">
-                  {{ item.label }}
-                </SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div class="space-y-1.5">
-            <Label for="generar-tiempo">Tiempo máximo (s)</Label>
-            <Input
-              id="generar-tiempo"
-              v-model="tiempoMaximo"
-              type="number"
-              min="1"
-              :disabled="cerrado"
-            />
           </div>
           <div class="space-y-1.5">
             <Label for="generar-meta">Meta por mes</Label>
@@ -315,9 +277,9 @@ async function generar() {
           tono="amber"
         />
         <KpiCard
-          label="Tiempo"
+          label="Tiempo de respuesta"
           :value="`${resultado.tiempoSegundos.toFixed(2)} s`"
-          :detail="`Algoritmo ${resultado.algoritmo}`"
+          detail="Duración de la ejecución"
           :icon="ClockIcon"
           tono="sky"
         />
