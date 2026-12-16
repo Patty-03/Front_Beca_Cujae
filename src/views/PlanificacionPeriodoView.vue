@@ -63,6 +63,7 @@ const pasos = computed<PasoNavegacion[]>(() => {
   const estado = periodo.value?.estado ?? 'BORRADOR'
   const publicado = estado === 'PUBLICADO' || estado === 'CERRADO'
   const cerrado = estado === 'CERRADO'
+  const conOcurrencias = (periodo.value?.ocurrencias ?? 0) > 0
   return [
     {
       id: 'planificar',
@@ -76,7 +77,7 @@ const pasos = computed<PasoNavegacion[]>(() => {
       titulo: 'Generar',
       subtitulo: 'Ocurrencias y asignaciones',
       icono: PlayIcon,
-      completado: (periodo.value?.ocurrencias ?? 0) > 0,
+      completado: conOcurrencias,
     },
     {
       id: 'revisar',
@@ -84,6 +85,7 @@ const pasos = computed<PasoNavegacion[]>(() => {
       subtitulo: 'Ajustes y publicación',
       icono: CalendarDaysIcon,
       completado: publicado,
+      deshabilitado: !conOcurrencias,
     },
     {
       id: 'seguimiento',
@@ -91,12 +93,25 @@ const pasos = computed<PasoNavegacion[]>(() => {
       subtitulo: 'Cumplimiento',
       icono: LockIcon,
       completado: cerrado,
+      deshabilitado: !publicado,
     },
   ]
 })
 
+function pasoInicial(actual: PeriodoLeer): string {
+  if (actual.estado === 'CERRADO') return 'seguimiento'
+  if (actual.estado === 'PUBLICADO') return actual.ocurrencias > 0 ? 'revisar' : 'generar'
+  return 'planificar'
+}
+
 function irAPaso(id: string) {
+  if (pasos.value.some((paso) => paso.id === id && paso.deshabilitado)) return
   pasoActivo.value = id
+}
+
+async function irARevisar() {
+  await alActualizarPlanificacion()
+  irAPaso('revisar')
 }
 
 async function cargar() {
@@ -107,12 +122,7 @@ async function cargar() {
     periodo.value = encontrado
     planes.value = await listarPlanes(encontrado.id)
     pasosVisitados.clear()
-    pasoActivo.value =
-      encontrado.estado === 'CERRADO'
-        ? 'seguimiento'
-        : encontrado.estado === 'PUBLICADO'
-          ? 'revisar'
-          : 'planificar'
+    pasoActivo.value = pasoInicial(encontrado)
     pasosVisitados.add(pasoActivo.value)
   } catch (caught) {
     periodo.value = null
@@ -256,14 +266,18 @@ watch(periodoId, cargar)
             :periodo="periodo"
             :planes="planes"
             @actualizado="alActualizarPlanificacion"
-            @ir-revisar="irAPaso('revisar')"
+            @ir-revisar="irARevisar"
           />
         </div>
       </template>
 
       <template v-if="pasosVisitados.has('revisar')">
         <div v-show="pasoActivo === 'revisar'">
-          <RevisarTab :periodo="periodo" @actualizado="recargarPeriodo" />
+          <RevisarTab
+            :periodo="periodo"
+            @actualizado="recargarPeriodo"
+            @ir-seguimiento="irAPaso('seguimiento')"
+          />
         </div>
       </template>
 

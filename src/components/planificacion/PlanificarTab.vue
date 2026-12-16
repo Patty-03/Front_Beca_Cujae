@@ -198,7 +198,7 @@ onMounted(cargar)
   <div class="space-y-4">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h3 class="text-base font-semibold">Planes del período</h3>
+        <h3 class="text-base font-semibold">1. Planes del período</h3>
         <p class="text-muted-foreground mt-0.5 text-sm">
           Cada plan asocia un tipo de deber con un conjunto de reglas. La generación usa
           estos planes para crear las ocurrencias.
@@ -292,7 +292,7 @@ onMounted(cargar)
         <CardHeader>
           <CardTitle>Siguiente paso</CardTitle>
           <CardDescription>
-            Con los planes listos, genera las ocurrencias del período en la pestaña Generar.
+            Con los planes listos, genera las ocurrencias del período en el paso Generar.
           </CardDescription>
         </CardHeader>
         <CardContent>

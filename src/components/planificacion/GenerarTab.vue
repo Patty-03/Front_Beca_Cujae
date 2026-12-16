@@ -56,6 +56,11 @@ const resultado = ref<ResultadoGeneracion | null>(null)
 const errorGeneracion = ref<string | null>(null)
 
 const cerrado = computed(() => props.periodo.estado === 'CERRADO')
+const puedeRevisar = computed(() => {
+  const generado =
+    (resultado.value?.ocurrenciasCreadas ?? 0) + (resultado.value?.ocurrenciasExistentes ?? 0)
+  return props.periodo.ocurrencias > 0 || generado > 0
+})
 const tiposPlan = computed(() => {
   const vistos = new Set<number>()
   return props.planes.filter((plan) => {
@@ -143,7 +148,7 @@ async function generar() {
 <template>
   <div class="space-y-4">
     <div>
-      <h3 class="text-base font-semibold">Generar planificación</h3>
+      <h3 class="text-base font-semibold">2. Generar planificación</h3>
       <p class="text-muted-foreground mt-0.5 text-sm">
         Crea las ocurrencias del rango y reparte las asignaciones según los planes y turnos
         configurados.
@@ -171,7 +176,7 @@ async function generar() {
       <AlertCircleIcon />
       <AlertTitle>Sin planes</AlertTitle>
       <AlertDescription>
-        Agrega al menos un plan en la pestaña Planificar para poder generar.
+        Agrega al menos un plan en el paso Planificar para poder generar.
       </AlertDescription>
     </Alert>
 
@@ -325,14 +330,14 @@ async function generar() {
           </div>
         </CardContent>
       </Card>
-
-      <div class="flex justify-end">
-        <Button variant="outline" @click="emit('ir-revisar')">
-          <SparklesIcon />
-          Revisar y publicar
-          <ArrowRightIcon />
-        </Button>
-      </div>
     </template>
+
+    <div v-if="puedeRevisar" class="flex justify-end">
+      <Button variant="outline" @click="emit('ir-revisar')">
+        <SparklesIcon />
+        Ir a revisar y publicar
+        <ArrowRightIcon />
+      </Button>
+    </div>
   </div>
 </template>

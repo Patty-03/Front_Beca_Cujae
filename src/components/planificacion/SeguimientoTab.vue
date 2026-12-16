@@ -163,7 +163,7 @@ onMounted(cargar)
   <div class="space-y-4">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h3 class="text-base font-semibold">Seguimiento y cierre</h3>
+        <h3 class="text-base font-semibold">4. Seguimiento y cierre</h3>
         <p class="text-muted-foreground mt-0.5 text-sm">
           Consulta el cumplimiento del período, recupera deudas y cierra el período cuando
           todo esté resuelto.

@@ -7,6 +7,7 @@ import type {
 import { computed, onMounted, ref } from 'vue'
 import {
   AlertCircleIcon,
+  ArrowRightIcon,
   CalendarDaysIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -48,7 +49,11 @@ import { hoyIso, parseFecha } from '@/lib/planificacion'
 import { cn } from 'cn'
 
 const props = defineProps<{ periodo: PeriodoLeer }>()
-const emit = defineEmits<{ actualizado: [] }>()
+const emit = defineEmits<{ actualizado: []; 'ir-seguimiento': [] }>()
+
+const puedeSeguimiento = computed(
+  () => props.periodo.estado === 'PUBLICADO' || props.periodo.estado === 'CERRADO',
+)
 
 const inicial = referenciarMesInicial()
 const anio = ref(inicial.anio)
@@ -216,7 +221,7 @@ onMounted(cargar)
   <div class="space-y-4">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h3 class="text-base font-semibold">Revisar y publicar</h3>
+        <h3 class="text-base font-semibold">3. Revisar y publicar</h3>
         <p class="text-muted-foreground mt-0.5 text-sm">
           Navega el calendario, ajusta las asignaciones y registra el cumplimiento del día.
         </p>
@@ -421,6 +426,13 @@ onMounted(cargar)
         </div>
       </CardContent>
     </Card>
+
+    <div v-if="puedeSeguimiento" class="flex justify-end">
+      <Button variant="outline" @click="emit('ir-seguimiento')">
+        Ir a seguimiento y cierre
+        <ArrowRightIcon />
+      </Button>
+    </div>
 
     <OcurrenciaSheet
       v-model:open="sheetAbierto"
